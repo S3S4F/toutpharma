@@ -4,6 +4,7 @@
 const PDFDocument = require('pdfkit');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 // toLocaleString('fr-FR') insère une espace fine insécable (U+202F) que les
 // polices standard de pdfkit ne savent pas encoder — on la remplace par une
@@ -17,7 +18,10 @@ const FCFA = (n) =>
  */
 const generateOrderPdf = ({ orderNumber, clientName, phone, items, total, pharmacyPhone, shopAddress, outputDir }) => {
     return new Promise((resolve, reject) => {
-        const fileName = `BonCommande_${orderNumber}.pdf`;
+        // Partie aléatoire : le dossier est servi publiquement, un nom dérivé du
+        // seul numéro de commande permettrait d'énumérer les bons (nom et
+        // téléphone des clients).
+        const fileName = `BonCommande_${orderNumber}_${crypto.randomBytes(12).toString('hex')}.pdf`;
         const filePath = path.join(outputDir, fileName);
         if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
 

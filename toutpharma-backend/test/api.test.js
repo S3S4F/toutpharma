@@ -33,6 +33,9 @@ const requestJson = async (pathname, options = {}) => {
 
 before(async () => {
     temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'toutpharma-test-'));
+    // Ancien bon de commande au nom prévisible : doit être renommé au démarrage.
+    fs.mkdirSync(path.join(temporaryDirectory, 'uploads', 'orders'), { recursive: true });
+    fs.writeFileSync(path.join(temporaryDirectory, 'uploads', 'orders', 'BonCommande_CMD-2025-0001.pdf'), '%PDF-1.4 ancien');
     const port = await getFreePort();
     baseUrl = `http://127.0.0.1:${port}`;
     serverProcess = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
@@ -160,6 +163,23 @@ test('des commandes simultanées reçoivent des numéros uniques', async () => {
     assert.equal(responses[0].response.status, 200);
     assert.equal(responses[1].response.status, 200);
     assert.notEqual(responses[0].data.orderNumber, responses[1].data.orderNumber);
+});
+
+test('bon de commande : nom de PDF non devinable, anciens noms retirés', async () => {
+    const { response, data } = await requestJson('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_name: 'Client Privé', phone: '771234567', items: [{ name: 'Produit', quantity: 1 }] }),
+    });
+    assert.equal(response.status, 200);
+    assert.match(data.pdfUrl, /\/uploads\/orders\/BonCommande_CMD-\d{4}-\d{4}_[0-9a-f]{24}\.pdf$/);
+    assert.equal((await fetch(data.pdfUrl)).status, 200);
+    assert.equal((await fetch(`${baseUrl}/uploads/orders/BonCommande_${data.orderNumber}.pdf`)).status, 404);
+    // L'ancien fichier présent avant le démarrage a été renommé.
+    assert.equal((await fetch(`${baseUrl}/uploads/orders/BonCommande_CMD-2025-0001.pdf`)).status, 404);
+    const renamed = fs.readdirSync(path.join(temporaryDirectory, 'uploads', 'orders'))
+        .filter((f) => /^BonCommande_CMD-2025-0001_[0-9a-f]{24}\.pdf$/.test(f));
+    assert.equal(renamed.length, 1);
 });
 
 const auth = () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' });

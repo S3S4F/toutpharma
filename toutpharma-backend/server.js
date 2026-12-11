@@ -225,6 +225,30 @@ function createTables() {
           WHERE name <> TRIM(name) OR category <> TRIM(category)`,
         (err) => { if (err) console.error('Migration TRIM products:', err.message); }
     );
+
+    // Migration : les anciens bons de commande avaient un nom prévisible
+    // (BonCommande_CMD-2025-0001.pdf) dans un dossier public. On leur ajoute
+    // une partie aléatoire, en base d'abord puis sur le disque. Les anciens
+    // liens déjà envoyés cessent de fonctionner ; l'admin a les nouveaux.
+    const legacyOrderPdf = /^BonCommande_CMD-\d{4}-\d+\.pdf$/;
+    let legacyFiles = [];
+    try {
+        legacyFiles = fs.readdirSync(ordersDir).filter((f) => legacyOrderPdf.test(f));
+    } catch (e) {
+        console.error('Migration bons de commande :', e.message);
+    }
+    legacyFiles.forEach((oldName) => {
+        const newName = oldName.replace(/\.pdf$/, `_${crypto.randomBytes(12).toString('hex')}.pdf`);
+        db.run('UPDATE orders SET pdf_file = ? WHERE pdf_file = ?', [newName, oldName], (err) => {
+            if (err) return console.error(`Migration ${oldName} :`, err.message);
+            try {
+                fs.renameSync(path.join(ordersDir, oldName), path.join(ordersDir, newName));
+            } catch (e) {
+                console.error(`Migration ${oldName} :`, e.message);
+            }
+        });
+    });
+    if (legacyFiles.length) console.log(`Bons de commande renommés : ${legacyFiles.length}`);
     }); // fin db.serialize
 }
 
