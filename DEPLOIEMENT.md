@@ -14,55 +14,78 @@ Internet ──► front (nginx :80) ──► /api, /uploads ──► backend 
 ## 1. Tester en local
 
 ```bash
-cp .env.deploy.example .env      # puis éditer ADMIN_PASSWORD etc.
+./scripts/init-env.sh            # génère .env (mot de passe admin, secrets, 2FA)
 docker compose up -d --build
 # → http://localhost:8080  (admin : http://localhost:8080/admin/login)
 ```
 
-## 2. Mettre en place la CI/CD (une seule fois)
+## 2. Comment fonctionne la CI/CD
 
-1. Créer un dépôt GitHub et pousser ce repo :
-   ```bash
-   git remote add origin git@github.com:VOTRE-USER/VOTRE-REPO.git
-   git push -u origin main
-   ```
-2. La CI (`.github/workflows/ci.yml`) tourne à chaque push :
-   lint + build front, vérification + test de fumée backend.
-   Sur `main`/`master`, elle publie aussi les images Docker sur
-   **GitHub Container Registry** :
-   - `ghcr.io/votre-user/votre-repo-front:latest`
-   - `ghcr.io/votre-user/votre-repo-backend:latest`
-3. Pour le déploiement automatique, créer 4 secrets GitHub
-   (Settings → Secrets and variables → Actions) :
-   `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`.
+- **CI** (`.github/workflows/ci.yml`) à chaque push : lint + build front, tests
+  d'intégration backend. Sur `master`, elle publie ensuite les images Docker
+  (tags `latest` et `sha-…`) :
+  - sur **Docker Hub** — c'est ce registre que le serveur utilise :
+    `<DOCKERHUB_USER>/toutpharma-front` et `<DOCKERHUB_USER>/toutpharma-backend`
+  - en copie sur GHCR : `ghcr.io/<owner>/<repo>-front` et `-backend`
+- **Deploy** (`.github/workflows/deploy.yml`) après une CI verte sur `master`
+  (ou à la main : onglet *Actions* → *Deploy* → *Run workflow*) :
+  1. vérifie que `ADMIN_PASSWORD` (≥ 12 car.) et `ADMIN_TOKEN_SECRET` (≥ 32 car.)
+     sont assez forts — sinon il échoue avant de toucher au serveur ;
+  2. copie `docker-compose.prod.yml` dans `/home/<VPS_USERNAME>/toutpharma` ;
+  3. **réécrit le `.env` du serveur à partir des secrets GitHub**
+     (`IMAGE_PREFIX=<DOCKERHUB_USER>/toutpharma`, `FRONT_PORT=8101`,
+     `PUBLIC_URL` = `FRONTEND_URL`) ;
+  4. `docker login` sur Docker Hub, `pull`, `up -d`, nettoyage des vieilles images.
+
+> ⚠️ Ne modifiez pas le `.env` à la main sur le serveur : il est écrasé à chaque
+> déploiement. Changez le **secret GitHub** correspondant puis relancez *Deploy*.
+
+### Secrets GitHub (Settings → Secrets and variables → Actions)
+
+| Secret | Obligatoire | Rôle |
+|---|---|---|
+| `VPS_HOST`, `VPS_PORT`, `VPS_USERNAME`, `VPS_SSH_KEY` | oui | Accès SSH au serveur |
+| `DOCKERHUB_USER`, `DOCKERHUB_PASSWORD` | oui | Publication (CI) et récupération (VPS) des images — un *access token* Docker Hub plutôt que le mot de passe |
+| `FRONTEND_URL` | oui | URL publique du site, ex. `https://toutpharma.sn` (liens images et PDF WhatsApp) |
+| `ADMIN_PASSWORD`, `ADMIN_TOKEN_SECRET` | oui | Connexion admin — générés par `./scripts/init-env.sh` |
+| `ADMIN_TOTP_SECRET` | recommandé | 2FA admin — généré par `./scripts/init-env.sh` |
+| `WHATSAPP_CLOUD_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_NOTIFY_TO`, `WHATSAPP_TEMPLATE_NAME` | non | Notification WhatsApp via l'API Meta |
+| `WHATSAPP_GATEWAY_URL`, `WHATSAPP_GATEWAY_KEY`, `WHATSAPP_GATEWAY_SESSION` | non | Notification WhatsApp via OpenWA (prioritaire sur Meta) |
 
 ## 3. Préparer le serveur (une seule fois)
 
 Sur n'importe quel VPS avec Docker (Hetzner, Contabo, OVH, Scaleway…) :
 
+1. Installer Docker + le plugin `docker compose`.
+2. Créer l'utilisateur `VPS_USERNAME`, l'ajouter au groupe `docker` et autoriser
+   la clé publique correspondant à `VPS_SSH_KEY` dans `~/.ssh/authorized_keys`.
+3. Lancer *Deploy* une première fois : le dossier, le `.env` et la stack sont créés
+   automatiquement.
+
+**HTTPS** : le front écoute sur le port **8101** du serveur. Placer devant un
+reverse-proxy (Caddy, Traefik, nginx) qui gère le certificat et redirige le domaine
+vers `localhost:8101` — ou passer par Cloudflare.
+
+### Déploiement manuel (sans GitHub Actions)
+
 ```bash
-mkdir -p /opt/toutpharma && cd /opt/toutpharma
+mkdir -p ~/toutpharma && cd ~/toutpharma
 # copier docker-compose.prod.yml et .env.deploy.example depuis le repo
 cp .env.deploy.example .env
 nano .env    # ADMIN_PASSWORD, ADMIN_TOKEN_SECRET, PUBLIC_URL=https://votre-domaine,
-             # FRONT_PORT=80, IMAGE_PREFIX=ghcr.io/votre-user/votre-repo
-
-# si le repo GitHub est privé, se connecter à GHCR :
-docker login ghcr.io -u VOTRE-USER   # mot de passe = un token GitHub (read:packages)
-
+             # FRONT_PORT, IMAGE_PREFIX=<DOCKERHUB_USER>/toutpharma
+             # (ou ghcr.io/<owner>/<repo> pour les images GHCR)
 docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-**HTTPS** : mettre le domaine derrière Cloudflare (le plus simple), ou ajouter
-un reverse-proxy Caddy/Traefik devant `front`.
-
 ## 4. Déployer une nouvelle version
 
-- **Automatique** : pousser sur `main` → CI verte → le workflow *Deploy*
-  se connecte au serveur et relance la stack avec les nouvelles images.
-- **Manuel** : onglet *Actions* → *Deploy* → *Run workflow*,
-  ou sur le serveur : `docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d`.
+- **Automatique** : pousser sur `master` → CI verte → *Deploy* relance la stack.
+- **Manuel** : onglet *Actions* → *Deploy* → *Run workflow*.
+- **Revenir en arrière** : sur le serveur, mettre `TAG=sha-<commit>` dans `.env`
+  puis `docker compose -f docker-compose.prod.yml up -d` (le prochain *Deploy*
+  remettra `latest`).
 
 ## Sauvegardes
 

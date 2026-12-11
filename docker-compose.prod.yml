@@ -1,5 +1,6 @@
-# ToutPharma — production : images pré-construites par la CI (GHCR).
-# Sur le serveur :
+# ToutPharma — production : images pré-construites par la CI (Docker Hub, copie GHCR).
+# Déployé automatiquement par .github/workflows/deploy.yml (qui écrit le .env).
+# Déploiement manuel sur le serveur :
 #   cp .env.deploy.example .env   (et remplir les valeurs)
 #   docker compose -f docker-compose.prod.yml pull
 #   docker compose -f docker-compose.prod.yml up -d

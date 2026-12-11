@@ -59,9 +59,11 @@ chaque client avec un devis personnalisé.
 ### Option A — Docker (recommandé)
 
 ```bash
-cp .env.deploy.example .env      # puis éditer les valeurs (mot de passe admin, etc.)
+./scripts/init-env.sh            # génère .env (mot de passe admin, secrets, 2FA)
 docker compose up -d --build
 ```
+
+(Ou à la main : `cp .env.deploy.example .env` puis éditer les valeurs.)
 
 → Site : **http://localhost:8080** · Admin : **http://localhost:8080/admin/login**
 
@@ -131,14 +133,20 @@ Uploads limités à 5 Mo, images uniquement.
 À chaque push (`.github/workflows/ci.yml`) :
 1. **Front** : `eslint` + `vite build`
 2. **Backend** : vérification syntaxe + test de fumée (le serveur démarre et répond)
-3. Sur `master` : build et publication des images Docker sur GHCR :
-   - `ghcr.io/s3s4f/toutpharma-front:latest`
-   - `ghcr.io/s3s4f/toutpharma-backend:latest`
+3. Sur `master` : build et publication des images Docker (tags `latest` + `sha-…`) sur
+   **Docker Hub** (registre utilisé par le serveur) et en copie sur GHCR :
+   - `<DOCKERHUB_USER>/toutpharma-front` · `<DOCKERHUB_USER>/toutpharma-backend`
+   - `ghcr.io/s3s4f/toutpharma-front` · `ghcr.io/s3s4f/toutpharma-backend`
 
-Le workflow **Deploy** (`.github/workflows/deploy.yml`) se connecte ensuite au serveur
-en SSH et relance la stack — automatiquement après une CI verte, ou à la main depuis
-l'onglet *Actions*. Secrets requis : `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`,
-`DEPLOY_PATH`.
+Le workflow **Deploy** (`.github/workflows/deploy.yml`) se connecte ensuite au VPS
+en SSH, copie `docker-compose.prod.yml`, **réécrit le `.env` du serveur à partir des
+secrets GitHub** puis relance la stack — automatiquement après une CI verte sur
+`master`, ou à la main depuis l'onglet *Actions*.
+
+Secrets GitHub requis : `VPS_HOST`, `VPS_PORT`, `VPS_USERNAME`, `VPS_SSH_KEY`,
+`DOCKERHUB_USER`, `DOCKERHUB_PASSWORD`, `FRONTEND_URL`, `ADMIN_PASSWORD`,
+`ADMIN_TOKEN_SECRET` (+ optionnels `ADMIN_TOTP_SECRET` et `WHATSAPP_*`).
+`./scripts/init-env.sh` génère les secrets admin et affiche la liste complète.
 
 **Guide de mise en production complet : [DEPLOIEMENT.md](DEPLOIEMENT.md)**
 (VPS, domaine, HTTPS, sauvegardes des volumes). Le dépôt est aussi compatible avec
