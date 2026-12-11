@@ -86,7 +86,7 @@ jobs:
             type=raw,value=latest
             type=sha
       - name: Build & push backend
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: toutpharma-backend
           push: true
@@ -106,7 +106,7 @@ jobs:
             type=raw,value=latest
             type=sha
       - name: Build & push front
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: toutpharma
           push: true
