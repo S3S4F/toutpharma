@@ -162,6 +162,106 @@ test('des commandes simultanées reçoivent des numéros uniques', async () => {
     assert.notEqual(responses[0].data.orderNumber, responses[1].data.orderNumber);
 });
 
+const auth = () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' });
+
+const createOrderWithProduct = async () => {
+    // Prix interne connu du catalogue : doit pré-remplir le devis.
+    await requestJson('/api/products', {
+        method: 'POST', headers: auth(),
+        body: JSON.stringify({ name: 'Tensiomètre devis', category: 'Diagnostic', price: 25000 }),
+    });
+    const { data } = await requestJson('/api/orders', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            client_name: 'Clinique Test', phone: '771112233',
+            items: [{ name: 'Tensiomètre devis', category: 'Diagnostic', quantity: 2 }, { name: 'Article inconnu', quantity: 1 }],
+        }),
+    });
+    const { data: list } = await requestJson('/api/orders', { headers: auth() });
+    return list.data.find((o) => o.order_number === data.orderNumber);
+};
+
+test('devis : réservé à l’administrateur', async () => {
+    const order = await createOrderWithProduct();
+    const { response } = await requestJson(`/api/orders/${order.id}/quote`);
+    assert.equal(response.status, 401);
+    const put = await requestJson(`/api/orders/${order.id}/quote`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: [{ name: 'X', quantity: 1, unit_price: 1 }] }),
+    });
+    assert.equal(put.response.status, 401);
+});
+
+test('devis : brouillon pré-rempli avec le prix interne du catalogue', async () => {
+    const order = await createOrderWithProduct();
+    const { response, data } = await requestJson(`/api/orders/${order.id}/quote`, { headers: auth() });
+    assert.equal(response.status, 200);
+    assert.equal(data.data.draft, true);
+    assert.equal(data.data.quote_number, order.order_number.replace('CMD-', 'DEV-'));
+    assert.equal(data.data.valid_days, 15);
+    assert.deepEqual(data.data.items.map((i) => i.unit_price), [25000, 0]);
+});
+
+test('devis : totaux calculés côté serveur, TVA selon les paramètres, PDF privé', async () => {
+    const order = await createOrderWithProduct();
+    const body = (extra = {}) => JSON.stringify({
+        items: [{ name: 'Tensiomètre', quantity: 2, unit_price: 25000.4 }, { name: 'Brassard', quantity: 1, unit_price: 5000 }],
+        delivery_fee: 2000, valid_days: 30, total_ttc: 1, ...extra,
+    });
+
+    // Sans TVA
+    await requestJson('/api/settings', { method: 'PUT', headers: auth(), body: JSON.stringify({ vat_enabled: false }) });
+    let { response, data } = await requestJson(`/api/orders/${order.id}/quote`, { method: 'PUT', headers: auth(), body: body() });
+    assert.equal(response.status, 200, JSON.stringify(data));
+    assert.equal(data.data.total_ht, 57000);
+    assert.equal(data.data.total_vat, 0);
+    assert.equal(data.data.total_ttc, 57000);
+    const firstPdf = data.data.pdf_url;
+
+    // Avec TVA 18 % : nouveau PDF, l'ancien lien n'est plus servi
+    await requestJson('/api/settings', { method: 'PUT', headers: auth(), body: JSON.stringify({ vat_enabled: true, vat_rate: 18, shop_address: 'Rue 10, Dakar' }) });
+    ({ response, data } = await requestJson(`/api/orders/${order.id}/quote`, { method: 'PUT', headers: auth(), body: body() }));
+    assert.equal(response.status, 200);
+    assert.equal(data.data.total_vat, 10260);
+    assert.equal(data.data.total_ttc, 67260);
+    assert.equal(data.data.valid_days, 30);
+    assert.match(data.data.pdf_url, /\/uploads\/quotes\/Devis_DEV-\d{4}-\d{4}_[0-9a-f]{24}\.pdf$/);
+    assert.match(data.data.whatsapp_url, /^https:\/\/wa\.me\/221771112233\?text=/);
+
+    const pdf = await fetch(data.data.pdf_url);
+    assert.equal(pdf.status, 200);
+    assert.equal((await pdf.arrayBuffer()).byteLength > 1000, true);
+    assert.equal((await fetch(firstPdf)).status, 404);
+
+    // Le total est reporté sur la commande
+    const { data: list } = await requestJson('/api/orders', { headers: auth() });
+    const updated = list.data.find((o) => o.id === order.id);
+    assert.equal(updated.total, 67260);
+    assert.equal(updated.quote_number, order.order_number.replace('CMD-', 'DEV-'));
+
+    await requestJson('/api/settings', { method: 'PUT', headers: auth(), body: JSON.stringify({ vat_enabled: false }) });
+});
+
+test('devis : rejette les lignes et paramètres invalides', async () => {
+    const order = await createOrderWithProduct();
+    const put = (payload) => requestJson(`/api/orders/${order.id}/quote`, { method: 'PUT', headers: auth(), body: JSON.stringify(payload) });
+    const line = { name: 'Article', quantity: 1, unit_price: 100 };
+    for (const payload of [
+        { items: [] },
+        { items: [{ ...line, name: ' ' }] },
+        { items: [{ ...line, quantity: 0 }] },
+        { items: [{ ...line, quantity: 1.5 }] },
+        { items: [{ ...line, unit_price: -1 }] },
+        { items: [line], delivery_fee: -5 },
+        { items: [line], valid_days: 0 },
+    ]) {
+        const { response } = await put(payload);
+        assert.equal(response.status, 400, JSON.stringify(payload));
+    }
+    const missing = await requestJson('/api/orders/999999/quote', { method: 'PUT', headers: auth(), body: JSON.stringify({ items: [line] }) });
+    assert.equal(missing.response.status, 404);
+});
+
 test('la 2FA TOTP est exigée quand elle est configurée', async () => {
     const body = (extra) => ({
         method: 'POST',

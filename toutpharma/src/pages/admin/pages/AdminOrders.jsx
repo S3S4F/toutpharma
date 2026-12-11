@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, Phone, FileDown, MessageCircle, ChevronDown, ChevronUp, Save, ShoppingCart } from 'lucide-react';
+import { Search, Phone, FileDown, MessageCircle, ChevronDown, ChevronUp, Save, ShoppingCart, FileText } from 'lucide-react';
 import { api } from '../../../lib/api';
 import { formatDate } from '../../../utils/format';
+import QuoteEditor from '../components/QuoteEditor';
 
 // Cycle de vie d'une commande — libellés FR + couleur du badge.
 const ORDER_STATUSES = [
@@ -23,6 +24,7 @@ export default function AdminOrders() {
     const [expandedId, setExpandedId] = useState(null);
     const [notesDraft, setNotesDraft] = useState('');
     const [savingNotes, setSavingNotes] = useState(false);
+    const [quoteOrder, setQuoteOrder] = useState(null); // commande dont le devis est ouvert
 
     const fetchOrders = () => api.getOrders()
         .then(setOrders)
@@ -75,6 +77,12 @@ export default function AdminOrders() {
         } finally {
             setSavingNotes(false);
         }
+    };
+
+    // Devis envoyé au client : la commande passe en « Devis envoyé » si elle
+    // n'avait pas encore dépassé ce stade.
+    const handleQuoteSent = (order) => {
+        if (['received', 'contacted'].includes(order.status)) handleStatusChange(order, 'quoted');
     };
 
     const pendingCount = orders.filter((o) => o.status === 'received').length;
@@ -142,7 +150,7 @@ export default function AdminOrders() {
                                         <React.Fragment key={order.id}>
                                             <tr className="hover:bg-slate-50 transition-colors cursor-pointer" onClick={() => toggleExpand(order)}>
                                                 <td className="p-4 pl-6">
-                                                    <div className="font-semibold text-slate-900">{order.order_number}</div>
+                                                    <div className="font-semibold text-slate-900 whitespace-nowrap">{order.order_number}</div>
                                                     <div className="text-xs text-slate-400">{formatDate(order.created_at)}</div>
                                                 </td>
                                                 <td className="p-4">
@@ -151,11 +159,14 @@ export default function AdminOrders() {
                                                         <Phone size={12} className="text-slate-400" /> {order.phone}
                                                     </div>
                                                 </td>
-                                                <td className="p-4 text-slate-600">
+                                                <td className="p-4 text-slate-600 whitespace-nowrap">
                                                     {order.items.length} réf. / {order.items.reduce((s, i) => s + i.quantity, 0)} unités
                                                 </td>
-                                                <td className="p-4 font-medium text-slate-700">
+                                                <td className="p-4 font-medium text-slate-700 whitespace-nowrap">
                                                     {order.total > 0 ? `${order.total.toLocaleString('fr-FR')} FCFA` : 'Sur devis'}
+                                                    {order.quote_number && (
+                                                        <div className="text-xs font-normal text-slate-400">{order.quote_number}</div>
+                                                    )}
                                                 </td>
                                                 <td className="p-4" onClick={(e) => e.stopPropagation()}>
                                                     <select
@@ -170,6 +181,16 @@ export default function AdminOrders() {
                                                 </td>
                                                 <td className="p-4 text-right pr-6" onClick={(e) => e.stopPropagation()}>
                                                     <div className="flex items-center justify-end gap-1">
+                                                        <button
+                                                            onClick={() => setQuoteOrder(order)}
+                                                            title={order.quote_number ? 'Modifier / envoyer le devis' : 'Préparer le devis'}
+                                                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${order.quote_number
+                                                                ? 'text-amber-700 bg-amber-50 hover:bg-amber-100'
+                                                                : 'text-giphar-green bg-green-50 hover:bg-green-100'}`}
+                                                        >
+                                                            <FileText size={15} />
+                                                            Devis
+                                                        </button>
                                                         <a
                                                             href={`https://wa.me/${String(order.phone).replace(/[^0-9]/g, '')}`}
                                                             target="_blank"
@@ -265,6 +286,15 @@ export default function AdminOrders() {
                     </div>
                 )}
             </div>
+
+            {quoteOrder && (
+                <QuoteEditor
+                    order={quoteOrder}
+                    onClose={() => setQuoteOrder(null)}
+                    onSaved={() => fetchOrders()}
+                    onSent={() => handleQuoteSent(quoteOrder)}
+                />
+            )}
         </div>
     );
 }

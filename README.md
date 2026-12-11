@@ -46,11 +46,14 @@ chaque client avec un devis personnalisé.
 - 📦 **Suivi des commandes** : pipeline *Reçue → Client contacté → Devis envoyé →
   Confirmée → Livrée / Annulée*, recherche et filtres, **notes internes**,
   bouton WhatsApp direct vers le client, retéléchargement du PDF
+- 🧾 **Devis retour** : depuis une commande, devis chiffré pré-rempli avec le prix
+  interne des produits (lignes, livraison, validité modifiables), PDF avec TVA
+  optionnelle, envoi au client sur WhatsApp en un clic (statut → *Devis envoyé*)
 - 🛠️ **Produits** : création, **modification**, suppression, upload d'images,
   prix interne (jamais montré au client)
 - 📅 **Rendez-vous** et 📋 **ordonnances** avec statuts modifiables
 - ⚙️ **Paramètres** : numéro WhatsApp de réception **modifiable sans toucher au code**,
-  ouverture/fermeture forcée de la boutique
+  ouverture/fermeture forcée de la boutique, adresse et TVA des devis
 
 ---
 
@@ -113,6 +116,7 @@ Modèle complet : [`.env.deploy.example`](.env.deploy.example).
 | `POST/PUT/DELETE` | `/api/products[/:id]` | admin | Gestion produits |
 | `POST` | `/api/orders` | public (rate-limité) | Créer une commande → PDF + lien WhatsApp |
 | `GET/PATCH` | `/api/orders[/:id]` | admin | Liste, statut, notes internes |
+| `GET/PUT` | `/api/orders/:id/quote` | admin | Devis retour : brouillon pré-rempli / génération du PDF |
 | `POST` | `/api/appointments` | public | Prendre rendez-vous |
 | `GET/PATCH` | `/api/appointments[/:id]` | admin | Suivi des rendez-vous |
 | `POST` | `/api/prescriptions` | public | Envoyer une ordonnance (photo) |
@@ -204,7 +208,7 @@ L'échec d'une notification ne bloque jamais la commande (déjà persistée en b
 - [x] **2FA admin (TOTP)** optionnelle — `npm run totp-setup`
 - [ ] Bouton « **Recommander** » : rejouer une commande précédente en 1 clic
 - [ ] Fiches produit enrichies : référence fabricant, unité de vente, fiche technique PDF
-- [ ] **Devis retour** : générer le devis chiffré en PDF depuis l'admin
+- [x] **Devis retour** : devis chiffré en PDF depuis l'admin (TVA réglable, envoi WhatsApp au client)
 - [ ] Acompte **Wave / Orange Money**
 - [ ] Reprise de la **v2 Next.js** (SEO serveur, PostgreSQL — branche `feat/toutpharma-v2`)
   une fois le modèle validé

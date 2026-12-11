@@ -92,4 +92,7 @@ export const api = {
   updateAppointment: (id, body) => sendJson(`/api/appointments/${id}`, body, "PATCH", true),
   updatePrescription: (id, body) => sendJson(`/api/prescriptions/${id}`, body, "PATCH", true),
   updateSettings: (body) => sendJson("/api/settings", body, "PUT", true),
+  // Devis retour : brouillon pré-rempli ou devis enregistré, puis génération.
+  getQuote: (orderId) => getJson(`/api/orders/${orderId}/quote`, true).then((d) => d.data),
+  saveQuote: (orderId, body) => sendJson(`/api/orders/${orderId}/quote`, body, "PUT", true),
 };

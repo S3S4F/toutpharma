@@ -15,7 +15,7 @@ const FCFA = (n) =>
  * Génère le PDF du bon de commande.
  * @returns {Promise<string>} le nom de fichier généré (relatif à uploads/orders/)
  */
-const generateOrderPdf = ({ orderNumber, clientName, phone, items, total, pharmacyPhone, outputDir }) => {
+const generateOrderPdf = ({ orderNumber, clientName, phone, items, total, pharmacyPhone, shopAddress, outputDir }) => {
     return new Promise((resolve, reject) => {
         const fileName = `BonCommande_${orderNumber}.pdf`;
         const filePath = path.join(outputDir, fileName);
@@ -57,8 +57,9 @@ const generateOrderPdf = ({ orderNumber, clientName, phone, items, total, pharma
             .text(`Tél : ${phone}`, margin, blockTop + 27)
             .text('ToutPharma', pageW / 2, blockTop + 14)
             .text(`Tél : ${pharmacyPhone}`, pageW / 2, blockTop + 27)
-            .text('Dakar, Sénégal', pageW / 2, blockTop + 40);
-        doc.y = blockTop + 58;
+            .text(shopAddress || 'Dakar, Sénégal', pageW / 2, blockTop + 40, { width: contentW / 2 });
+        // Une adresse longue peut tenir sur deux lignes.
+        doc.y = Math.max(blockTop + 58, doc.y + 6);
         hr();
 
         // Tableau des produits
@@ -127,7 +128,7 @@ const generateOrderPdf = ({ orderNumber, clientName, phone, items, total, pharma
         hr();
         doc.font('Helvetica-Oblique').fontSize(8).fillColor('#787878')
             .text('Merci de confirmer la disponibilité et les délais de livraison.', margin)
-            .text(`ToutPharma — Dakar, Sénégal — ${pharmacyPhone}`, margin);
+            .text(`ToutPharma — ${shopAddress || 'Dakar, Sénégal'} — ${pharmacyPhone}`, margin);
 
         doc.end();
         stream.on('finish', () => resolve(fileName));

@@ -7,6 +7,8 @@ const path = require('path');
 const fs = require('fs');
 const { createToken, requireAuth } = require('./lib/auth');
 const { generateOrderPdf } = require('./lib/orderPdf');
+const { generateQuotePdf, computeQuoteTotals } = require('./lib/quotePdf');
+const crypto = require('crypto');
 const { saveUploadedImage, ACCEPTED_MIMES, FORMATS_LABEL, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } = require('./lib/images');
 const { verifyTotp } = require('./lib/totp');
 const { notifyNewOrder } = require('./lib/whatsappNotify');
@@ -45,10 +47,11 @@ app.use((req, res, next) => {
 // Ensure uploads directories exist
 const uploadDir = process.env.UPLOAD_DIR ? path.resolve(process.env.UPLOAD_DIR) : path.join(__dirname, 'uploads');
 const ordersDir = path.join(uploadDir, 'orders');
+const quotesDir = path.join(uploadDir, 'quotes');
 const productsDir = path.join(uploadDir, 'products');
 const prescriptionsDir = path.join(uploadDir, 'prescriptions');
 const tmpDir = path.join(uploadDir, 'tmp');
-[uploadDir, ordersDir, productsDir, prescriptionsDir, tmpDir].forEach((d) => {
+[uploadDir, ordersDir, quotesDir, productsDir, prescriptionsDir, tmpDir].forEach((d) => {
     if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
 });
 // Purge des fichiers temporaires laissés par un arrêt brutal.
@@ -56,6 +59,8 @@ fs.readdir(tmpDir, (err, files) => {
     if (!err) files.forEach((f) => fs.unlink(path.join(tmpDir, f), () => { }));
 });
 app.use('/uploads/orders', express.static(ordersDir));
+// Devis : noms de fichiers à jeton aléatoire, aucun listing.
+app.use('/uploads/quotes', express.static(quotesDir));
 app.use('/uploads/products', express.static(productsDir));
 // Compatibilité avec les anciennes images produits placées à la racine de
 // uploads, sans réexposer les ordonnances historiques.
@@ -137,6 +142,24 @@ function createTables() {
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`);
 
+    // Devis chiffré (« devis retour ») : un par commande, modifiable ; chaque
+    // génération remplace le PDF (nouveau jeton, l'ancien lien ne marche plus).
+    db.run(`CREATE TABLE IF NOT EXISTS quotes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER UNIQUE NOT NULL REFERENCES orders(id),
+        quote_number TEXT UNIQUE NOT NULL, -- DEV-AAAA-NNNN, même suffixe que la commande
+        items_json TEXT NOT NULL,          -- [{ name, category, quantity, unit_price }]
+        delivery_fee INTEGER DEFAULT 0,
+        vat_rate REAL DEFAULT 0,           -- taux appliqué à la génération (0 = sans TVA)
+        total_ht INTEGER DEFAULT 0,
+        total_vat INTEGER DEFAULT 0,
+        total_ttc INTEGER DEFAULT 0,
+        valid_days INTEGER DEFAULT 15,
+        pdf_file TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`);
+
     db.run(`CREATE TABLE IF NOT EXISTS order_sequences (
         year INTEGER PRIMARY KEY,
         last_value INTEGER NOT NULL
@@ -162,6 +185,10 @@ function createTables() {
             db.run(`INSERT OR IGNORE INTO pharmacy_info (id, hours_json) VALUES (1, ?)`, [defaultHours]);
             // Migration légère : colonne du numéro WhatsApp (ignore si déjà présente).
             db.run(`ALTER TABLE pharmacy_info ADD COLUMN whatsapp_number TEXT`, () => { });
+            // Devis : adresse de la boutique et TVA (désactivée par défaut, taux 18 %).
+            db.run(`ALTER TABLE pharmacy_info ADD COLUMN shop_address TEXT`, () => { });
+            db.run(`ALTER TABLE pharmacy_info ADD COLUMN vat_enabled INTEGER DEFAULT 0`, () => { });
+            db.run(`ALTER TABLE pharmacy_info ADD COLUMN vat_rate REAL DEFAULT 18`, () => { });
         }
     });
 
@@ -237,10 +264,25 @@ const prescriptionRateLimit = createRateLimit({ windowMs: 60_000, max: 5, messag
 const loginRateLimit = createRateLimit({ windowMs: 15 * 60_000, max: 5, message: 'Trop de tentatives de connexion. Réessayez dans 15 minutes.' });
 
 // Helper : numéro WhatsApp courant (paramétrable dans l'admin).
-const getWhatsappNumber = (cb) => {
-    db.get("SELECT whatsapp_number FROM pharmacy_info WHERE id = 1", [], (err, row) => {
-        cb((row && row.whatsapp_number) || DEFAULT_WHATSAPP);
+// Paramètres utiles aux documents (bon de commande, devis).
+const getDocSettings = (cb) => {
+    db.get("SELECT whatsapp_number, shop_address, vat_enabled, vat_rate FROM pharmacy_info WHERE id = 1", [], (err, row) => {
+        const r = row || {};
+        cb({
+            waNumber: r.whatsapp_number || DEFAULT_WHATSAPP,
+            shopAddress: r.shop_address || '',
+            vatRate: r.vat_enabled ? (Number(r.vat_rate) || 0) : 0,
+        });
     });
+};
+
+// Numéro client → format wa.me (international, chiffres seuls). Les numéros
+// sénégalais saisis sans indicatif (77 123 45 67) reçoivent le 221.
+const toWaNumber = (phone) => {
+    let d = String(phone || '').replace(/[^0-9]/g, '');
+    if (d.startsWith('00')) d = d.slice(2);
+    if (/^[37]\d{8}$/.test(d)) d = `221${d}`;
+    return d;
 };
 
 // Affichage lisible d'un numéro international ("221781669777" → "+221 78 166 97 77").
@@ -367,7 +409,7 @@ app.post('/api/orders', orderRateLimit, async (req, res) => {
 
         // Le numéro configuré dans l'admin sert à la fois au lien wa.me
         // et au téléphone « Fournisseur » affiché dans le PDF.
-        getWhatsappNumber(async (waNumber) => {
+        getDocSettings(async ({ waNumber, shopAddress }) => {
             let pdfFile = null;
             try {
                 pdfFile = await generateOrderPdf({
@@ -377,6 +419,7 @@ app.post('/api/orders', orderRateLimit, async (req, res) => {
                     items: cleanItems,
                     total,
                     pharmacyPhone: formatIntlPhone(waNumber),
+                    shopAddress,
                     outputDir: ordersDir,
                 });
             } catch (e) {
@@ -432,12 +475,16 @@ app.post('/api/orders', orderRateLimit, async (req, res) => {
 
 // GET all orders (admin)
 app.get('/api/orders', requireAuth, (req, res) => {
-    db.all("SELECT * FROM orders ORDER BY created_at DESC", [], (err, rows) => {
+    db.all(`SELECT o.*, q.quote_number, q.total_ttc AS quote_total, q.pdf_file AS quote_pdf_file,
+                   q.updated_at AS quote_updated_at
+              FROM orders o LEFT JOIN quotes q ON q.order_id = o.id
+             ORDER BY o.created_at DESC`, [], (err, rows) => {
         if (err) return res.status(400).json({ "error": err.message });
-        const data = rows.map((r) => ({
+        const data = rows.map(({ quote_pdf_file, ...r }) => ({
             ...r,
             items: JSON.parse(r.items_json || '[]'),
             pdf_url: r.pdf_file ? `${PUBLIC_URL}/uploads/orders/${r.pdf_file}` : null,
+            quote_pdf_url: quote_pdf_file ? `${PUBLIC_URL}/uploads/quotes/${quote_pdf_file}` : null,
         }));
         res.json({ "message": "success", "data": data });
     });
@@ -461,6 +508,162 @@ app.patch('/api/orders/:id', requireAuth, (req, res) => {
     db.run(`UPDATE orders SET ${sets.join(', ')} WHERE id = ?`, params, function (err) {
         if (err) res.status(400).json({ "error": err.message });
         else res.json({ "message": "success", changes: this.changes });
+    });
+});
+
+// --- DEVIS RETOUR (admin) ---
+const quoteNumberFor = (orderNumber) => String(orderNumber).replace(/^CMD-/, 'DEV-');
+const quotePdfUrl = (file) => (file ? `${PUBLIC_URL}/uploads/quotes/${file}` : null);
+
+// Message WhatsApp prêt à envoyer au client avec le lien du devis.
+const quoteWhatsappUrl = ({ order, quote }) => {
+    const validUntil = new Date(new Date(`${quote.updated_at}Z`).getTime() + quote.valid_days * 86_400_000)
+        .toLocaleDateString('fr-FR');
+    const amount = `${Number(quote.total_ttc).toLocaleString('fr-FR')} FCFA${quote.vat_rate > 0 ? ' TTC' : ''}`;
+    let msg = `Bonjour${order.client_name ? ` ${order.client_name}` : ''},\n\n`;
+    msg += `Voici votre devis ToutPharma N° ${quote.quote_number} pour votre demande ${order.order_number}.\n`;
+    msg += `Montant : ${amount}\nValable jusqu'au ${validUntil}.\n\n`;
+    if (quote.pdf_file) msg += `Devis PDF :\n${quotePdfUrl(quote.pdf_file)}\n\n`;
+    msg += `Pour valider, répondez simplement « OK » à ce message. Merci de votre confiance !`;
+    return `https://wa.me/${toWaNumber(order.phone)}?text=${encodeURIComponent(msg)}`;
+};
+
+const quoteResponse = (order, quote, extra = {}) => ({
+    message: 'success',
+    data: {
+        ...quote,
+        items: JSON.parse(quote.items_json),
+        items_json: undefined,
+        pdf_url: quotePdfUrl(quote.pdf_file),
+        whatsapp_url: quote.pdf_file ? quoteWhatsappUrl({ order, quote }) : null,
+        ...extra,
+    },
+});
+
+// GET devis d'une commande : le devis enregistré, sinon un brouillon
+// pré-rempli (prix interne du produit retrouvé par son nom, sinon 0).
+app.get('/api/orders/:id/quote', requireAuth, (req, res) => {
+    db.get('SELECT * FROM orders WHERE id = ?', [req.params.id], (err, order) => {
+        if (err) return res.status(500).json({ error: err.message });
+        if (!order) return res.status(404).json({ error: 'Commande introuvable.' });
+        getDocSettings(({ vatRate }) => {
+            db.get('SELECT * FROM quotes WHERE order_id = ?', [order.id], (qErr, quote) => {
+                if (qErr) return res.status(500).json({ error: qErr.message });
+                if (quote) return res.json(quoteResponse(order, quote, { draft: false, current_vat_rate: vatRate }));
+
+                const items = JSON.parse(order.items_json || '[]');
+                db.all('SELECT name, price FROM products', [], (pErr, products) => {
+                    const priceByName = new Map((products || []).map((p) => [String(p.name).trim().toLowerCase(), Number(p.price) || 0]));
+                    res.json({
+                        message: 'success',
+                        data: {
+                            draft: true,
+                            quote_number: quoteNumberFor(order.order_number),
+                            items: items.map((it) => ({
+                                name: it.name,
+                                category: it.category || '',
+                                quantity: it.quantity,
+                                unit_price: priceByName.get(String(it.name).trim().toLowerCase()) || 0,
+                            })),
+                            delivery_fee: 0,
+                            valid_days: 15,
+                            vat_rate: vatRate,
+                            current_vat_rate: vatRate,
+                        },
+                    });
+                });
+            });
+        });
+    });
+});
+
+// PUT devis : valide, calcule les totaux côté serveur, génère le PDF,
+// enregistre et reporte le total sur la commande.
+app.put('/api/orders/:id/quote', requireAuth, (req, res) => {
+    const { items, delivery_fee, valid_days } = req.body || {};
+    if (!Array.isArray(items) || items.length === 0 || items.length > 200) {
+        return res.status(400).json({ error: 'Le devis doit contenir entre 1 et 200 lignes.' });
+    }
+    const cleanItems = [];
+    for (const it of items) {
+        const name = typeof it.name === 'string' ? it.name.trim() : '';
+        const quantity = Number(it.quantity);
+        const unitPrice = Number(it.unit_price);
+        if (!name || name.length > 200) return res.status(400).json({ error: 'Chaque ligne doit avoir une désignation (200 caractères max).' });
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) return res.status(400).json({ error: `Quantité invalide pour « ${name.slice(0, 40)} ».` });
+        if (!Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 1e9) return res.status(400).json({ error: `Prix unitaire invalide pour « ${name.slice(0, 40)} ».` });
+        cleanItems.push({
+            name,
+            category: it.category ? String(it.category).trim().slice(0, 100) : '',
+            quantity,
+            unit_price: Math.round(unitPrice),
+        });
+    }
+    const deliveryFee = delivery_fee === undefined || delivery_fee === '' ? 0 : Number(delivery_fee);
+    if (!Number.isFinite(deliveryFee) || deliveryFee < 0 || deliveryFee > 1e8) return res.status(400).json({ error: 'Frais de livraison invalides.' });
+    const validDays = valid_days === undefined ? 15 : Number(valid_days);
+    if (!Number.isInteger(validDays) || validDays < 1 || validDays > 365) return res.status(400).json({ error: 'Durée de validité invalide (1 à 365 jours).' });
+
+    db.get('SELECT * FROM orders WHERE id = ?', [req.params.id], (err, order) => {
+        if (err) return res.status(500).json({ error: err.message });
+        if (!order) return res.status(404).json({ error: 'Commande introuvable.' });
+
+        getDocSettings(({ waNumber, shopAddress, vatRate }) => {
+            db.get('SELECT pdf_file FROM quotes WHERE order_id = ?', [order.id], async (qErr, previous) => {
+                if (qErr) return res.status(500).json({ error: qErr.message });
+                const quoteNumber = quoteNumberFor(order.order_number);
+                const totals = computeQuoteTotals({ items: cleanItems, deliveryFee, vatRate });
+                const fileName = `Devis_${quoteNumber}_${crypto.randomBytes(12).toString('hex')}.pdf`;
+                try {
+                    await generateQuotePdf({
+                        filePath: path.join(quotesDir, fileName),
+                        quoteNumber,
+                        orderNumber: order.order_number,
+                        issuedAt: new Date(),
+                        validDays,
+                        clientName: order.client_name,
+                        phone: order.phone,
+                        shopAddress,
+                        pharmacyPhone: formatIntlPhone(waNumber),
+                        items: cleanItems,
+                        deliveryFee: totals.delivery,
+                        vatRate,
+                    });
+                } catch (e) {
+                    console.error('Quote PDF generation failed:', e);
+                    return res.status(500).json({ error: 'Génération du PDF impossible.' });
+                }
+
+                db.run(
+                    `INSERT INTO quotes (order_id, quote_number, items_json, delivery_fee, vat_rate,
+                                         total_ht, total_vat, total_ttc, valid_days, pdf_file)
+                     VALUES (?,?,?,?,?,?,?,?,?,?)
+                     ON CONFLICT(order_id) DO UPDATE SET
+                        items_json = excluded.items_json, delivery_fee = excluded.delivery_fee,
+                        vat_rate = excluded.vat_rate, total_ht = excluded.total_ht,
+                        total_vat = excluded.total_vat, total_ttc = excluded.total_ttc,
+                        valid_days = excluded.valid_days, pdf_file = excluded.pdf_file,
+                        updated_at = CURRENT_TIMESTAMP`,
+                    [order.id, quoteNumber, JSON.stringify(cleanItems), totals.delivery, vatRate,
+                        totals.totalHt, totals.totalVat, totals.totalTtc, validDays, fileName],
+                    (insErr) => {
+                        if (insErr) {
+                            fs.unlink(path.join(quotesDir, fileName), () => { });
+                            return res.status(500).json({ error: insErr.message });
+                        }
+                        // L'ancien PDF n'est plus valable : on le supprime.
+                        if (previous && previous.pdf_file && previous.pdf_file !== fileName) {
+                            fs.unlink(path.join(quotesDir, path.basename(previous.pdf_file)), () => { });
+                        }
+                        db.run('UPDATE orders SET total = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [totals.totalTtc, order.id]);
+                        db.get('SELECT * FROM quotes WHERE order_id = ?', [order.id], (gErr, quote) => {
+                            if (gErr || !quote) return res.status(500).json({ error: 'Devis enregistré mais illisible.' });
+                            res.json(quoteResponse(order, quote, { draft: false, current_vat_rate: vatRate }));
+                        });
+                    },
+                );
+            });
+        });
     });
 });
 
@@ -583,19 +786,22 @@ app.patch('/api/prescriptions/:id', requireAuth, (req, res) => {
 // --- SETTINGS (Paramètres admin) ---
 // GET settings — public limité : le front a besoin du numéro WhatsApp.
 app.get('/api/settings', (req, res) => {
-    db.get("SELECT whatsapp_number, is_open_override, hours_json FROM pharmacy_info WHERE id = 1", [], (err, row) => {
+    db.get("SELECT whatsapp_number, is_open_override, hours_json, shop_address, vat_enabled, vat_rate FROM pharmacy_info WHERE id = 1", [], (err, row) => {
         if (err || !row) return res.json({ whatsapp_number: DEFAULT_WHATSAPP });
         res.json({
             whatsapp_number: row.whatsapp_number || DEFAULT_WHATSAPP,
             is_open_override: row.is_open_override,
             hours: row.hours_json ? JSON.parse(row.hours_json) : null,
+            shop_address: row.shop_address || '',
+            vat_enabled: !!row.vat_enabled,
+            vat_rate: row.vat_rate ?? 18,
         });
     });
 });
 
 // PUT settings (admin) : numéro WhatsApp + ouverture forcée.
 app.put('/api/settings', requireAuth, (req, res) => {
-    const { whatsapp_number, is_open_override } = req.body || {};
+    const { whatsapp_number, is_open_override, shop_address, vat_enabled, vat_rate } = req.body || {};
     const sets = [];
     const params = [];
     if (whatsapp_number !== undefined) {
@@ -610,6 +816,21 @@ app.put('/api/settings', requireAuth, (req, res) => {
         if (![null, 0, 1].includes(is_open_override)) return res.status(400).json({ error: 'Valeur override invalide.' });
         sets.push('is_open_override = ?');
         params.push(is_open_override);
+    }
+    if (shop_address !== undefined) {
+        sets.push('shop_address = ?');
+        params.push(String(shop_address).trim().slice(0, 300));
+    }
+    if (vat_enabled !== undefined) {
+        if (typeof vat_enabled !== 'boolean') return res.status(400).json({ error: 'Valeur TVA invalide.' });
+        sets.push('vat_enabled = ?');
+        params.push(vat_enabled ? 1 : 0);
+    }
+    if (vat_rate !== undefined) {
+        const rate = Number(vat_rate);
+        if (!Number.isFinite(rate) || rate < 0 || rate > 50) return res.status(400).json({ error: 'Taux de TVA invalide (0 à 50 %).' });
+        sets.push('vat_rate = ?');
+        params.push(rate);
     }
     if (sets.length === 0) return res.status(400).json({ error: 'Rien à mettre à jour.' });
 
