@@ -1,5 +1,6 @@
 import React from 'react';
-import { Facebook, Twitter, Instagram, Linkedin, Heart, ArrowRight } from 'lucide-react';
+import { Heart, ArrowRight } from 'lucide-react';
+import { Facebook, Twitter, Instagram, Linkedin } from '../ui/brandIcons';
 
 export default function Footer() {
     return (
