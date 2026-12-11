@@ -14,7 +14,7 @@ export default function Hero() {
     return (
         <div>
             {/* Main Hero Area */}
-            <div className="relative bg-gradient-to-br from-giphar-green-dark via-giphar-green to-[#00614a] pt-12 pb-24 md:pt-20 md:pb-36 overflow-hidden">
+            <div className="relative bg-linear-to-br from-giphar-green-dark via-giphar-green to-[#00614a] pt-12 pb-24 md:pt-20 md:pb-36 overflow-hidden">
                 {/* Background Pattern */}
                 <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(#ffffff 1px, transparent 1px)', backgroundSize: '24px 24px' }}></div>
 
@@ -32,7 +32,7 @@ export default function Hero() {
                                     <span className="w-2 h-2 rounded-full bg-giphar-green-light animate-pulse"></span>
                                     Équipement & matériel de pharmacie
                                 </span>
-                                <h1 className="text-4xl lg:text-6xl font-extrabold leading-tight mb-6 animate-fade-up" style={{ animationDelay: '90ms' }}>
+                                <h1 className="text-4xl lg:text-6xl font-extrabold leading-tight lg:leading-none mb-6 animate-fade-up" style={{ animationDelay: '90ms' }}>
                                     Équipez votre pharmacie <br />
                                     <span className="text-giphar-green-light relative inline-block">
                                         en toute simplicité
@@ -58,7 +58,7 @@ export default function Hero() {
                                 </Link>
                                 <Link
                                     to="/livraison"
-                                    className="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-8 py-4 rounded-full font-bold text-lg backdrop-blur-sm transition-all duration-300 active:scale-95 text-center"
+                                    className="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-8 py-4 rounded-full font-bold text-lg backdrop-blur-xs transition-all duration-300 active:scale-95 text-center"
                                 >
                                     Livraison 24h
                                 </Link>
@@ -80,11 +80,11 @@ export default function Hero() {
 
                         {/* Right Image */}
                         <div className="relative hidden lg:block animate-scale-in" style={{ animationDelay: '200ms' }}>
-                            <div className="relative z-10 p-4 bg-white/10 backdrop-blur-sm rounded-[2.5rem] border border-white/20">
+                            <div className="relative z-10 p-4 bg-white/10 backdrop-blur-xs rounded-[2.5rem] border border-white/20">
                                 <img
                                     src={livreurImage}
                                     alt="Livreur ToutPharma remettant une commande de matériel médical"
-                                    className="w-full h-auto rounded-[2rem] shadow-2xl brightness-110"
+                                    className="w-full h-auto rounded-4xl shadow-2xl brightness-110"
                                 />
 
                                 {/* Floating Badge */}

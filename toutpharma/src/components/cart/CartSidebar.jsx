@@ -133,7 +133,7 @@ export default function CartSidebar() {
                                         className="flex gap-3 py-2 border-b border-gray-50 animate-fade-up"
                                         style={{ animationDelay: `${Math.min(index, 6) * 60}ms` }}
                                     >
-                                        <div className="w-14 h-14 bg-gray-50 rounded-lg overflow-hidden flex-shrink-0 border border-gray-100">
+                                        <div className="w-14 h-14 bg-gray-50 rounded-lg overflow-hidden shrink-0 border border-gray-100">
                                             <img
                                                 src={assetUrl(item.image_url || item.image)}
                                                 alt={item.name}
@@ -187,14 +187,14 @@ export default function CartSidebar() {
                                     value={name}
                                     onChange={e => setName(e.target.value)}
                                     placeholder="Votre nom (optionnel)"
-                                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-400 transition-colors"
+                                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-hidden focus:border-blue-400 transition-colors"
                                 />
                                 <input
                                     type="tel"
                                     value={phone}
                                     onChange={e => setPhone(e.target.value)}
                                     placeholder="Votre telephone *"
-                                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-400 transition-colors"
+                                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-hidden focus:border-blue-400 transition-colors"
                                 />
 
                                 <button

@@ -56,7 +56,7 @@ export default function Footer() {
                                 <input
                                     type="email"
                                     placeholder="Votre email"
-                                    className="bg-giphar-green-dark border-none rounded-lg px-4 py-2.5 text-sm w-full focus:ring-2 focus:ring-giphar-orange outline-none text-white placeholder:text-green-300"
+                                    className="bg-giphar-green-dark border-none rounded-lg px-4 py-2.5 text-sm w-full focus:ring-2 focus:ring-giphar-orange outline-hidden text-white placeholder:text-green-300"
                                 />
                                 <button className="bg-giphar-orange hover:bg-giphar-orange-hover text-white p-2.5 rounded-lg transition-colors">
                                     <ArrowRight size={18} />

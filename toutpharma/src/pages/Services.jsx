@@ -92,7 +92,7 @@ export default function Services() {
 
             {/* Banner */}
             <div className="max-w-7xl mx-auto px-4 mt-20">
-                <div className="bg-gradient-to-r from-giphar-green to-giphar-green-dark rounded-3xl p-8 md:p-12 text-center text-white relative overflow-hidden">
+                <div className="bg-linear-to-r from-giphar-green to-giphar-green-dark rounded-3xl p-8 md:p-12 text-center text-white relative overflow-hidden">
                     <div className="relative z-10 space-y-6">
                         <h2 className="text-3xl font-bold">Besoin d'un conseil rapide ?</h2>
                         <p className="text-lg text-blue-100 max-w-xl mx-auto">

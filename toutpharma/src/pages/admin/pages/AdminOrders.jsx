@@ -94,7 +94,7 @@ export default function AdminOrders() {
             </div>
 
             {/* Filtres */}
-            <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-6 flex flex-col sm:flex-row gap-4">
+            <div className="bg-white p-4 rounded-xl shadow-xs border border-slate-200 mb-6 flex flex-col sm:flex-row gap-4">
                 <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
                     <input
@@ -102,13 +102,13 @@ export default function AdminOrders() {
                         placeholder="Rechercher (n°, nom, téléphone)..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-giphar-green/50 text-slate-700"
+                        className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-giphar-green/50 text-slate-700"
                     />
                 </div>
                 <select
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-giphar-green/50 text-slate-700"
+                    className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-giphar-green/50 text-slate-700"
                 >
                     <option value="all">Tous les statuts</option>
                     {ORDER_STATUSES.map((s) => (
@@ -118,7 +118,7 @@ export default function AdminOrders() {
             </div>
 
             {/* Liste */}
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div className="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
                 {loading ? (
                     <div className="p-12 text-center text-slate-400">Chargement...</div>
                 ) : (
@@ -161,7 +161,7 @@ export default function AdminOrders() {
                                                     <select
                                                         value={order.status}
                                                         onChange={(e) => handleStatusChange(order, e.target.value)}
-                                                        className={`text-xs font-bold px-2.5 py-1.5 rounded-full border-0 cursor-pointer outline-none ${status.classes}`}
+                                                        className={`text-xs font-bold px-2.5 py-1.5 rounded-full border-0 cursor-pointer outline-hidden ${status.classes}`}
                                                     >
                                                         {ORDER_STATUSES.map((s) => (
                                                             <option key={s.value} value={s.value}>{s.label}</option>
@@ -232,7 +232,7 @@ export default function AdminOrders() {
                                                                     value={notesDraft}
                                                                     onChange={(e) => setNotesDraft(e.target.value)}
                                                                     placeholder="Ex : devis envoyé le 22/07, en attente de validation..."
-                                                                    className="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-none transition-all resize-none text-sm"
+                                                                    className="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-hidden transition-all resize-none text-sm"
                                                                 />
                                                                 <button
                                                                     onClick={() => handleSaveNotes(order)}

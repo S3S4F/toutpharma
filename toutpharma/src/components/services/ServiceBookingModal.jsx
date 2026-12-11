@@ -31,7 +31,7 @@ export default function ServiceBookingModal({ service, onClose }) {
     if (!service) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
             <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-fade-in">
 
                 {/* Header */}
@@ -56,7 +56,7 @@ export default function ServiceBookingModal({ service, onClose }) {
                                     <input
                                         type="date"
                                         required
-                                        className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-giphar-green outline-none"
+                                        className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-giphar-green outline-hidden"
                                         onChange={e => setFormData({ ...formData, date: e.target.value })}
                                     />
                                 </div>
@@ -100,7 +100,7 @@ export default function ServiceBookingModal({ service, onClose }) {
                                             type="text"
                                             placeholder="Nom complet"
                                             required
-                                            className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-giphar-green outline-none"
+                                            className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-giphar-green outline-hidden"
                                             onChange={e => setFormData({ ...formData, name: e.target.value })}
                                         />
                                     </div>
@@ -110,7 +110,7 @@ export default function ServiceBookingModal({ service, onClose }) {
                                             type="tel"
                                             placeholder="Numéro de téléphone"
                                             required
-                                            className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-giphar-green outline-none"
+                                            className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-giphar-green outline-hidden"
                                             onChange={e => setFormData({ ...formData, phone: e.target.value })}
                                         />
                                     </div>

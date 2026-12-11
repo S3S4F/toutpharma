@@ -42,7 +42,7 @@ export default function Equipment() {
     return (
         <div className="pt-8 pb-20">
             {/* Header */}
-            <div className="relative bg-gradient-to-br from-giphar-green to-giphar-green-dark py-16 mb-12 overflow-hidden">
+            <div className="relative bg-linear-to-br from-giphar-green to-giphar-green-dark py-16 mb-12 overflow-hidden">
                 <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(#ffffff 1px, transparent 1px)', backgroundSize: '24px 24px' }} aria-hidden="true"></div>
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
                     <h1 className="text-4xl font-extrabold text-white mb-4 animate-fade-up">Catalogue équipements</h1>

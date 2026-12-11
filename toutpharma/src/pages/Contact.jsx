@@ -15,7 +15,7 @@ export default function Contact() {
                         </p>
 
                         <div className="space-y-6">
-                            <div className="bg-white p-6 rounded-2xl shadow-sm flex items-start gap-4">
+                            <div className="bg-white p-6 rounded-2xl shadow-xs flex items-start gap-4">
                                 <div className="p-3 bg-green-100 text-giphar-green rounded-xl">
                                     <Phone size={24} />
                                 </div>
@@ -26,7 +26,7 @@ export default function Contact() {
                                 </div>
                             </div>
 
-                            <div className="bg-white p-6 rounded-2xl shadow-sm flex items-start gap-4">
+                            <div className="bg-white p-6 rounded-2xl shadow-xs flex items-start gap-4">
                                 <div className="p-3 bg-green-100 text-giphar-green rounded-xl">
                                     <Mail size={24} />
                                 </div>
@@ -37,7 +37,7 @@ export default function Contact() {
                                 </div>
                             </div>
 
-                            <div className="bg-white p-6 rounded-2xl shadow-sm flex items-start gap-4">
+                            <div className="bg-white p-6 rounded-2xl shadow-xs flex items-start gap-4">
                                 <div className="p-3 bg-green-100 text-giphar-green rounded-xl">
                                     <MapPin size={24} />
                                 </div>
@@ -61,7 +61,7 @@ export default function Contact() {
                                     <label className="block text-sm font-medium text-slate-700 mb-2">Prénom</label>
                                     <input
                                         type="text"
-                                        className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-none transition-all"
+                                        className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-hidden transition-all"
                                         placeholder="Mamadou"
                                     />
                                 </div>
@@ -69,7 +69,7 @@ export default function Contact() {
                                     <label className="block text-sm font-medium text-slate-700 mb-2">Nom</label>
                                     <input
                                         type="text"
-                                        className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-none transition-all"
+                                        className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-hidden transition-all"
                                         placeholder="Diallo"
                                     />
                                 </div>
@@ -79,7 +79,7 @@ export default function Contact() {
                                 <label className="block text-sm font-medium text-slate-700 mb-2">Email</label>
                                 <input
                                     type="email"
-                                    className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-none transition-all"
+                                    className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-hidden transition-all"
                                     placeholder="mamadou.diallo@exemple.sn"
                                 />
                             </div>
@@ -88,7 +88,7 @@ export default function Contact() {
                                 <label className="block text-sm font-medium text-slate-700 mb-2">Message</label>
                                 <textarea
                                     rows="4"
-                                    className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-none transition-all resize-none"
+                                    className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-hidden transition-all resize-none"
                                     placeholder="Comment pouvons-nous vous aider ?"
                                 ></textarea>
                             </div>

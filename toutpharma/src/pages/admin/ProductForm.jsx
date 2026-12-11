@@ -125,7 +125,7 @@ export default function ProductForm() {
                     <ArrowLeft size={20} /> Retour
                 </Link>
 
-                <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
+                <div className="bg-white p-8 rounded-2xl shadow-xs border border-slate-200">
                     <h1 className="text-2xl font-bold text-slate-900 mb-8">
                         {isEdit ? 'Modifier le produit' : 'Ajouter un nouveau produit'}
                     </h1>
@@ -191,7 +191,7 @@ export default function ProductForm() {
                                 type="text"
                                 value={formData.name}
                                 onChange={e => setFormData({ ...formData, name: e.target.value })}
-                                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-none transition-all"
+                                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-hidden transition-all"
                                 placeholder="Ex: Tensiomètre Électronique"
                                 required
                             />
@@ -204,7 +204,7 @@ export default function ProductForm() {
                                     list="categories"
                                     value={formData.category}
                                     onChange={e => setFormData({ ...formData, category: e.target.value })}
-                                    className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-none transition-all"
+                                    className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-hidden transition-all"
                                     placeholder="Sélectionnez ou écrivez une catégorie"
                                     required
                                 />
@@ -224,7 +224,7 @@ export default function ProductForm() {
                                 step="1"
                                 value={formData.price}
                                 onChange={e => setFormData({ ...formData, price: e.target.value })}
-                                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-none transition-all"
+                                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-hidden transition-all"
                                 placeholder="Ex: 45000"
                             />
                         </div>
@@ -235,7 +235,7 @@ export default function ProductForm() {
                                 rows="4"
                                 value={formData.description}
                                 onChange={e => setFormData({ ...formData, description: e.target.value })}
-                                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-none transition-all resize-none"
+                                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-hidden transition-all resize-none"
                                 placeholder="Description détaillée du produit..."
                             ></textarea>
                         </div>

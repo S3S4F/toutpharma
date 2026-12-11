@@ -59,7 +59,7 @@ export default function AdminSettings() {
 
             <form onSubmit={handleSave} className="space-y-6">
                 {/* WhatsApp */}
-                <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <div className="bg-white p-6 rounded-2xl shadow-xs border border-slate-200">
                     <div className="flex items-center gap-3 mb-4">
                         <div className="bg-green-50 text-green-600 p-2.5 rounded-xl">
                             <MessageCircle size={22} />
@@ -77,7 +77,7 @@ export default function AdminSettings() {
                         value={whatsapp}
                         onChange={(e) => setWhatsapp(e.target.value)}
                         placeholder="221781669777"
-                        className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-none transition-all"
+                        className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-hidden transition-all"
                         required
                     />
                     <p className="text-xs text-slate-400 mt-2">
@@ -86,7 +86,7 @@ export default function AdminSettings() {
                 </div>
 
                 {/* Ouverture */}
-                <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <div className="bg-white p-6 rounded-2xl shadow-xs border border-slate-200">
                     <div className="flex items-center gap-3 mb-4">
                         <div className="bg-purple-50 text-purple-600 p-2.5 rounded-xl">
                             <Clock size={22} />

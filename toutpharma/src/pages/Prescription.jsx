@@ -91,7 +91,7 @@ export default function Prescription() {
                                     }`}>
                                     {preview ? (
                                         <div className="relative">
-                                            <img src={preview} alt="Prévisualisation" className="max-h-64 mx-auto rounded-lg shadow-sm" />
+                                            <img src={preview} alt="Prévisualisation" className="max-h-64 mx-auto rounded-lg shadow-xs" />
                                             <div className="mt-4 text-giphar-green font-medium flex items-center justify-center gap-2">
                                                 <Camera size={20} /> Changer la photo
                                             </div>
@@ -118,7 +118,7 @@ export default function Prescription() {
                                         type="tel"
                                         required
                                         placeholder="Ex: 77 123 45 67"
-                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-giphar-green outline-none"
+                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-giphar-green outline-hidden"
                                         value={formData.phone}
                                         onChange={e => setFormData({ ...formData, phone: e.target.value })}
                                     />
@@ -128,7 +128,7 @@ export default function Prescription() {
                                     <input
                                         type="text"
                                         placeholder="Votre nom complet"
-                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-giphar-green outline-none"
+                                        className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-giphar-green outline-hidden"
                                         value={formData.name}
                                         onChange={e => setFormData({ ...formData, name: e.target.value })}
                                     />

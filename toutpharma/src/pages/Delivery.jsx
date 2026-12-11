@@ -4,10 +4,10 @@ import { Truck, MapPin, Clock, ShieldCheck, Box } from 'lucide-react';
 export default function Delivery() {
     return (
         <div className="pt-8 pb-20">
-            <div className="bg-gradient-to-br from-giphar-green to-giphar-green-dark py-20 mb-16 text-white overflow-hidden relative">
+            <div className="bg-linear-to-br from-giphar-green to-giphar-green-dark py-20 mb-16 text-white overflow-hidden relative">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
                     <div className="flex flex-col items-center text-center">
-                        <div className="p-4 bg-white/10 rounded-full mb-6 backdrop-blur-sm">
+                        <div className="p-4 bg-white/10 rounded-full mb-6 backdrop-blur-xs">
                             <Truck size={48} className="text-white" />
                         </div>
                         <h1 className="text-4xl md:text-5xl font-bold mb-6">Livraison Rapide au Sénégal</h1>
@@ -26,7 +26,7 @@ export default function Delivery() {
 
                 {/* Features Grid */}
                 <div className="grid md:grid-cols-3 gap-8 mb-20">
-                    <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100 hover:shadow-lg transition-shadow">
+                    <div className="bg-white p-8 rounded-2xl shadow-xs border border-slate-100 hover:shadow-lg transition-shadow">
                         <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center text-giphar-orange mb-6">
                             <Clock size={24} />
                         </div>
@@ -36,7 +36,7 @@ export default function Delivery() {
                         </p>
                     </div>
 
-                    <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100 hover:shadow-lg transition-shadow">
+                    <div className="bg-white p-8 rounded-2xl shadow-xs border border-slate-100 hover:shadow-lg transition-shadow">
                         <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center text-giphar-green mb-6">
                             <MapPin size={24} />
                         </div>
@@ -46,7 +46,7 @@ export default function Delivery() {
                         </p>
                     </div>
 
-                    <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100 hover:shadow-lg transition-shadow">
+                    <div className="bg-white p-8 rounded-2xl shadow-xs border border-slate-100 hover:shadow-lg transition-shadow">
                         <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center text-giphar-green-light mb-6">
                             <Box size={24} />
                         </div>
@@ -86,7 +86,7 @@ export default function Delivery() {
                         </div>
                     </div>
 
-                    <div className="bg-gradient-to-br from-green-50 to-orange-50 rounded-3xl p-8 md:p-12 relative overflow-hidden border border-green-100">
+                    <div className="bg-linear-to-br from-green-50 to-orange-50 rounded-3xl p-8 md:p-12 relative overflow-hidden border border-green-100">
                         <div className="relative z-10">
                             <h3 className="text-2xl font-bold text-slate-900 mb-4">Besoin d'une livraison urgente ?</h3>
                             <p className="text-slate-600 mb-8">

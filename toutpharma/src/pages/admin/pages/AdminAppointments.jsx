@@ -39,7 +39,7 @@ export default function AdminAppointments() {
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {appointments.map((apt) => (
-                        <div key={apt.id} className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-col hover:shadow-md transition-shadow">
+                        <div key={apt.id} className="bg-white rounded-2xl p-6 shadow-xs border border-slate-200 flex flex-col hover:shadow-md transition-shadow">
                             <div className="flex justify-between items-start mb-4">
                                 <div className="bg-purple-50 text-purple-600 p-2.5 rounded-xl">
                                     <Calendar size={24} />
@@ -47,7 +47,7 @@ export default function AdminAppointments() {
                                 <select
                                     value={apt.status || 'pending'}
                                     onChange={(e) => handleStatusChange(apt, e.target.value)}
-                                    className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide border-0 cursor-pointer outline-none
+                                    className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide border-0 cursor-pointer outline-hidden
                                     ${apt.status === 'confirmed' ? 'bg-green-100 text-green-700' :
                                             apt.status === 'cancelled' ? 'bg-red-100 text-red-700' :
                                                 'bg-slate-100 text-slate-600'}

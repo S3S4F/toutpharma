@@ -56,7 +56,7 @@ export default function AdminPrescriptions() {
                 <p className="text-slate-500">Réception et traitement des ordonnances ({prescriptions.length})</p>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div className="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                         <thead>
@@ -94,7 +94,7 @@ export default function AdminPrescriptions() {
                                         <select
                                             value={pres.status || 'pending'}
                                             onChange={(e) => handleStatusChange(pres, e.target.value)}
-                                            className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium border-0 cursor-pointer outline-none
+                                            className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium border-0 cursor-pointer outline-hidden
                                             ${pres.status === 'ready' ? 'bg-green-100 text-green-800' :
                                                     pres.status === 'picked_up' ? 'bg-slate-100 text-slate-600' :
                                                         'bg-yellow-100 text-yellow-800'}`}
@@ -131,7 +131,7 @@ export default function AdminPrescriptions() {
 
             {/* Image Modal */}
             {selectedImage && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm" onClick={closeImage}>
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs" onClick={closeImage}>
                     <div className="relative max-w-4xl w-full max-h-[90vh] bg-white rounded-2xl overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
                         <div className="absolute top-4 right-4 z-10 flex gap-2">
                             <a
@@ -139,13 +139,13 @@ export default function AdminPrescriptions() {
                                 download
                                 target="_blank"
                                 rel="noreferrer"
-                                className="p-2 bg-white/90 rounded-full text-slate-700 hover:text-slate-900 hover:bg-white shadow-sm transition-all"
+                                className="p-2 bg-white/90 rounded-full text-slate-700 hover:text-slate-900 hover:bg-white shadow-xs transition-all"
                             >
                                 <Download size={20} />
                             </a>
                             <button
                                 onClick={closeImage}
-                                className="p-2 bg-white/90 rounded-full text-slate-700 hover:text-red-500 hover:bg-white shadow-sm transition-all"
+                                className="p-2 bg-white/90 rounded-full text-slate-700 hover:text-red-500 hover:bg-white shadow-xs transition-all"
                             >
                                 <X size={20} />
                             </button>

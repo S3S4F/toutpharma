@@ -111,7 +111,7 @@ function App() {
           <Navbar />
           <CartSidebar />
 
-          <div className="flex-grow">
+          <div className="grow">
             <AnimatedRoutes />
           </div>
 

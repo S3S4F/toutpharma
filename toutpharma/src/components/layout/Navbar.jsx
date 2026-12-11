@@ -8,7 +8,7 @@ export default function Navbar() {
     const { totalItems, setIsOpen } = useCart();
 
     return (
-        <nav className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm">
+        <nav className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-xs">
             {/* Top Bar - Contact & Hours */}
             <div className="bg-giphar-green text-white text-xs py-2 hidden sm:block">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center">
@@ -26,8 +26,8 @@ export default function Navbar() {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex justify-between items-center h-20 gap-8">
                     {/* Logo */}
-                    <Link to="/" className="flex items-center gap-2 flex-shrink-0 group">
-                        <div className="w-10 h-10 bg-giphar-green-light rounded-tl-xl rounded-br-xl flex items-center justify-center text-white font-bold text-2xl group-hover:bg-giphar-green group-hover:rotate-[10deg] transition-all duration-300">
+                    <Link to="/" className="flex items-center gap-2 shrink-0 group">
+                        <div className="w-10 h-10 bg-giphar-green-light rounded-tl-xl rounded-br-xl flex items-center justify-center text-white font-bold text-2xl group-hover:bg-giphar-green group-hover:rotate-10 transition-all duration-300">
                             +
                         </div>
                         <div className="flex flex-col">
@@ -46,7 +46,7 @@ export default function Navbar() {
                             <input
                                 type="text"
                                 placeholder="Rechercher un équipement, un consommable..."
-                                className="w-full pl-5 pr-12 py-3 rounded-full border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-giphar-green/20 focus:border-giphar-green outline-none transition-all placeholder:text-gray-400"
+                                className="w-full pl-5 pr-12 py-3 rounded-full border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-giphar-green/20 focus:border-giphar-green outline-hidden transition-all placeholder:text-gray-400"
                             />
                             <button className="absolute right-2 top-1.5 p-1.5 bg-giphar-green text-white rounded-full hover:bg-giphar-green-dark transition-colors">
                                 <Search size={18} />

@@ -26,7 +26,7 @@ export default function CategoryList({ categories }) {
                         <Reveal key={cat.id} delay={index * 60}>
                             <Link
                                 to={`/equipements?categorie=${encodeURIComponent(cat.name)}`}
-                                className="flex items-center gap-3 px-6 py-4 bg-white border border-slate-100 rounded-2xl shadow-soft hover:shadow-lift hover:border-giphar-green-light/40 hover:-translate-y-0.5 transition-all duration-300 min-w-[max-content] group"
+                                className="flex items-center gap-3 px-6 py-4 bg-white border border-slate-100 rounded-2xl shadow-soft hover:shadow-lift hover:border-giphar-green-light/40 hover:-translate-y-0.5 transition-all duration-300 min-w-max group"
                             >
                                 <div className="p-2.5 bg-green-50 rounded-xl text-giphar-green group-hover:bg-giphar-green group-hover:text-white group-hover:scale-110 transition-all duration-300">
                                     <Icon size={22} />
