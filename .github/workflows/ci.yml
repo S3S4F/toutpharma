@@ -8,6 +8,7 @@ on:
       - "toutpharma/**"
       - "toutpharma-backend/**"
       - "docker-compose*.yml"
+      - "scripts/backup.sh"
       - ".github/workflows/**"
   pull_request:
     paths:

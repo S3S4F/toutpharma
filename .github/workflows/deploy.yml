@@ -52,14 +52,14 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           script: mkdir -p "${{ env.DEPLOY_PATH }}"
 
-      - name: Copier docker-compose.prod.yml sur le VPS
+      - name: Copier docker-compose.prod.yml et le script de sauvegarde sur le VPS
         uses: appleboy/scp-action@v1
         with:
           host: ${{ secrets.VPS_HOST }}
           port: ${{ secrets.VPS_PORT }}
           username: ${{ secrets.VPS_USERNAME }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: docker-compose.prod.yml
+          source: docker-compose.prod.yml,scripts/backup.sh
           target: ${{ env.DEPLOY_PATH }}
 
       - name: Déploiement SSH
@@ -108,3 +108,10 @@ jobs:
             docker compose -f docker-compose.prod.yml pull
             docker compose -f docker-compose.prod.yml up -d
             docker image prune -f
+
+            # Contrôle des sauvegardes : affiche les derniers fichiers produits
+            # par le conteneur « backup » (noms, tailles — jamais le contenu).
+            sleep 20
+            echo "--- Sauvegardes ---"
+            docker compose -f docker-compose.prod.yml logs --tail 15 --no-log-prefix backup \
+              || echo "::warning::Journal du conteneur de sauvegarde indisponible"

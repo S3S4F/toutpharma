@@ -89,15 +89,59 @@ docker compose -f docker-compose.prod.yml up -d
 
 ## Sauvegardes
 
-Toutes les données vivent dans deux volumes Docker :
+Toutes les données vivent dans deux volumes Docker : `toutpharma-data` (base
+SQLite : commandes, produits, rendez-vous, ordonnances, paramètres) et
+`toutpharma-uploads` (images produits, photos d'ordonnances, PDF de commandes).
+
+### Automatiques (conteneur `backup`)
+
+Le service `backup` de `docker-compose.prod.yml` exécute
+[`scripts/backup.sh`](scripts/backup.sh) :
+
+- une sauvegarde **au démarrage** du conteneur, puis **chaque jour à 03:00 UTC**
+  (= heure de Dakar) ;
+- base : copie à chaud cohérente (`sqlite3 .backup`), vérifiée par
+  `PRAGMA integrity_check`, compressée → `db-AAAA-MM-JJ_HHMM.sqlite.gz` ;
+- fichiers envoyés → `uploads-AAAA-MM-JJ_HHMM.tar.gz` ;
+- **7 jours** conservés dans le volume `toutpharma-backups` (rotation automatique).
+
+Chaque déploiement affiche les dernières sauvegardes dans le journal du workflow
+*Deploy* (section « --- Sauvegardes --- »).
+
+> ⚠️ Ces sauvegardes restent **sur le même serveur** : elles protègent d'une
+> erreur ou d'une corruption, pas de la perte du VPS. Rapatriez-les
+> régulièrement ailleurs (voir ci-dessous). Elles contiennent des **données de
+> santé** (ordonnances) : ne les stockez que dans un espace privé.
+
+Commandes utiles (sur le serveur, dans `~/toutpharma`) :
 
 ```bash
-# base SQLite (commandes, produits, ordonnances…)
-docker run --rm -v toutpharma_toutpharma-data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/toutpharma-data-$(date +%F).tar.gz -C /data .
-# uploads (images produits, photos d'ordonnances, PDF de commandes)
-docker run --rm -v toutpharma_toutpharma-uploads:/data -v "$PWD":/backup alpine \
-  tar czf /backup/toutpharma-uploads-$(date +%F).tar.gz -C /data .
+# état et dernières sauvegardes
+docker compose -f docker-compose.prod.yml logs --tail 20 backup
+
+# sauvegarde immédiate (ex. avant une opération risquée)
+docker compose -f docker-compose.prod.yml exec backup env BACKUP_ONCE=1 sh /backup.sh
+
+# copier toutes les sauvegardes hors du volume (puis scp vers votre machine)
+docker run --rm -v toutpharma_toutpharma-backups:/b -v "$PWD":/out alpine \
+  sh -c 'mkdir -p /out/backups && cp /b/* /out/backups/'
 ```
 
-À mettre dans un cron quotidien sur le serveur.
+### Restaurer
+
+```bash
+cd ~/toutpharma
+F=db-AAAA-MM-JJ_HHMM.sqlite.gz        # fichier choisi dans les logs ci-dessus
+docker compose -f docker-compose.prod.yml stop backend
+docker run --rm -v toutpharma_toutpharma-data:/data -v toutpharma_toutpharma-backups:/b alpine \
+  sh -c "cp /data/database.sqlite /data/database.sqlite.avant-restauration \
+         && gunzip -c /b/$F > /data/database.sqlite && chown 1000:1000 /data/database.sqlite"
+docker compose -f docker-compose.prod.yml start backend
+
+# fichiers envoyés (images, PDF, ordonnances) :
+U=uploads-AAAA-MM-JJ_HHMM.tar.gz
+docker run --rm -v toutpharma_toutpharma-uploads:/u -v toutpharma_toutpharma-backups:/b alpine \
+  sh -c "tar xzf /b/$U -C /u && chown -R 1000:1000 /u"
+```
+
+`1000:1000` est l'utilisateur `node` du conteneur backend (non-root).

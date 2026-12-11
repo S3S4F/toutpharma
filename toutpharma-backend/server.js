@@ -80,6 +80,9 @@ const db = new sqlite3.Database(DB_PATH, (err) => {
         createTables();
     }
 });
+// Si la base est verrouillée un instant (ex. sauvegarde quotidienne à chaud),
+// une écriture attend jusqu'à 5 s au lieu d'échouer avec SQLITE_BUSY.
+db.configure('busyTimeout', 5000);
 
 function createTables() {
     // db.serialize : garantit que les CREATE TABLE s'exécutent avant les

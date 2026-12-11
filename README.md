@@ -179,7 +179,9 @@ Toutes les données vivent dans **deux volumes Docker** :
 - `toutpharma-data` → base SQLite (commandes, produits, RDV, ordonnances, paramètres)
 - `toutpharma-uploads` → images produits, photos d'ordonnances, **PDF des commandes**
 
-Commandes de sauvegarde prêtes à l'emploi dans [DEPLOIEMENT.md](DEPLOIEMENT.md#sauvegardes).
+En production, le conteneur `backup` les **sauvegarde chaque jour** (base + fichiers,
+7 jours conservés). Contrôle, sauvegarde immédiate et restauration :
+[DEPLOIEMENT.md](DEPLOIEMENT.md#sauvegardes).
 
 ---
 
