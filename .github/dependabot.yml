@@ -31,8 +31,18 @@ updates:
     directory: /toutpharma
     schedule:
       interval: monthly
+    # Node : on reste sur une version LTS (paire). Les montées de version
+    # majeure se font à la main, d'une LTS à la suivante.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directory: /toutpharma-backend
     schedule:
       interval: monthly
+    # Node : on reste sur une version LTS (paire). Les montées de version
+    # majeure se font à la main, d'une LTS à la suivante.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
