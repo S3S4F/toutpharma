@@ -7,19 +7,14 @@ export default function AdminAppointments() {
     const [appointments, setAppointments] = useState([]);
     const [loading, setLoading] = useState(true);
 
+    const fetchAppointments = () => api.getAppointments()
+        .then(setAppointments)
+        .catch((error) => console.error('Error fetching appointments:', error))
+        .finally(() => setLoading(false));
+
     useEffect(() => {
         fetchAppointments();
     }, []);
-
-    const fetchAppointments = async () => {
-        try {
-            setAppointments(await api.getAppointments());
-        } catch (error) {
-            console.error('Error fetching appointments:', error);
-        } finally {
-            setLoading(false);
-        }
-    };
 
     const handleStatusChange = async (apt, status) => {
         setAppointments((prev) => prev.map((a) => (a.id === apt.id ? { ...a, status } : a)));

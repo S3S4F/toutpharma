@@ -8,13 +8,9 @@ export default function AdminPrescriptions() {
     const [selectedImage, setSelectedImage] = useState(null);
     const [imageError, setImageError] = useState('');
 
-    const fetchPrescriptions = async () => {
-        try {
-            setPrescriptions(await api.getPrescriptions());
-        } catch (error) {
-            console.error('Error fetching prescriptions:', error);
-        }
-    };
+    const fetchPrescriptions = () => api.getPrescriptions()
+        .then(setPrescriptions)
+        .catch((error) => console.error('Error fetching prescriptions:', error));
 
     useEffect(() => {
         fetchPrescriptions();

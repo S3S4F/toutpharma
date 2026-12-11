@@ -24,15 +24,10 @@ export default function AdminOrders() {
     const [notesDraft, setNotesDraft] = useState('');
     const [savingNotes, setSavingNotes] = useState(false);
 
-    const fetchOrders = async () => {
-        try {
-            setOrders(await api.getOrders());
-        } catch (error) {
-            console.error('Error fetching orders:', error);
-        } finally {
-            setLoading(false);
-        }
-    };
+    const fetchOrders = () => api.getOrders()
+        .then(setOrders)
+        .catch((error) => console.error('Error fetching orders:', error))
+        .finally(() => setLoading(false));
 
     useEffect(() => { fetchOrders(); }, []);
 

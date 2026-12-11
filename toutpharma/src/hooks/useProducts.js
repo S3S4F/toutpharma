@@ -7,15 +7,12 @@ export function useProducts() {
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
 
-    const refetch = useCallback(async () => {
-        try {
-            setProducts(await api.getProducts());
-        } catch (error) {
-            console.error('Failed to fetch products', error);
-        } finally {
-            setLoading(false);
-        }
-    }, []);
+    // setState uniquement dans les callbacks de la promesse : aucun setState
+    // synchrone dans l'effet (règle react-hooks/set-state-in-effect).
+    const refetch = useCallback(() => api.getProducts()
+        .then(setProducts)
+        .catch((error) => console.error('Failed to fetch products', error))
+        .finally(() => setLoading(false)), []);
 
     useEffect(() => {
         refetch();
