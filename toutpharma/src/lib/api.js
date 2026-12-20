@@ -36,22 +36,26 @@ const handleUnauthorized = (res) => {
   return res;
 };
 
+// Seules les requêtes authentifiées renvoient vers le login sur 401 : un 401
+// de /api/login (mot de passe faux, code 2FA demandé) doit rester sur la page.
+const checkAuth = (auth) => (res) => (auth ? handleUnauthorized(res) : res);
+
 const getJson = (path, auth = false) =>
   fetch(apiUrl(path), { headers: auth ? authHeaders() : {} })
-    .then(handleUnauthorized)
+    .then(checkAuth(auth))
     .then((r) => r.json());
 const sendJson = (path, body, method = "POST", auth = false) =>
   fetch(apiUrl(path), {
     method,
     headers: { "Content-Type": "application/json", ...(auth ? authHeaders() : {}) },
     body: JSON.stringify(body),
-  }).then(handleUnauthorized);
+  }).then(checkAuth(auth));
 const postForm = (path, formData, auth = false) =>
   fetch(apiUrl(path), {
     method: "POST",
     headers: auth ? authHeaders() : {},
     body: formData,
-  }).then(handleUnauthorized);
+  }).then(checkAuth(auth));
 
 const getAuthenticatedBlob = (path) =>
   fetch(apiUrl(path), { headers: authHeaders() })

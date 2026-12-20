@@ -370,7 +370,8 @@ test('la 2FA TOTP est exigée quand elle est configurée', async () => {
 
 test('bloque les tentatives répétées de connexion', async () => {
     let status;
-    for (let attempt = 0; attempt < 5; attempt += 1) {
+    // Limite : 10 essais / 15 min (un essai avec 2FA = 2 requêtes).
+    for (let attempt = 0; attempt < 11; attempt += 1) {
         const result = await requestJson('/api/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

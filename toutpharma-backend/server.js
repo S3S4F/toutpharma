@@ -313,7 +313,7 @@ const createRateLimit = ({ windowMs, max, message }) => {
 const orderRateLimit = createRateLimit({ windowMs: 60_000, max: 10, message: 'Trop de commandes, réessayez dans une minute.' });
 const appointmentRateLimit = createRateLimit({ windowMs: 60_000, max: 10, message: 'Trop de rendez-vous, réessayez dans une minute.' });
 const prescriptionRateLimit = createRateLimit({ windowMs: 60_000, max: 5, message: 'Trop d’envois, réessayez dans une minute.' });
-const loginRateLimit = createRateLimit({ windowMs: 15 * 60_000, max: 5, message: 'Trop de tentatives de connexion. Réessayez dans 15 minutes.' });
+const loginRateLimit = createRateLimit({ windowMs: 15 * 60_000, max: 10, message: 'Trop de tentatives de connexion. Réessayez dans 15 minutes.' });
 
 // Helper : numéro WhatsApp courant (paramétrable dans l'admin).
 // Paramètres utiles aux documents (bon de commande, devis).
