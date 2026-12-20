@@ -191,7 +191,8 @@ Toutes les données vivent dans **deux volumes Docker** :
 - `toutpharma-uploads` → images produits, photos d'ordonnances, **PDF des commandes**
 
 En production, le conteneur `backup` les **sauvegarde chaque jour** (base + fichiers,
-7 jours conservés). Contrôle, sauvegarde immédiate et restauration :
+7 jours conservés) et, si configuré, envoie une **copie chiffrée hors serveur**
+vers Cloudflare R2 (30 jours conservés). Mise en place, contrôle et restauration :
 [DEPLOIEMENT.md](DEPLOIEMENT.md#sauvegardes).
 
 ---

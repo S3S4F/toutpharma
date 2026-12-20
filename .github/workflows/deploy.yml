@@ -6,6 +6,9 @@
 #   DOCKERHUB_USER / DOCKERHUB_PASSWORD              — registre des images
 #   FRONTEND_URL                                     — URL publique du site
 #   ADMIN_PASSWORD (≥ 12 car.) / ADMIN_TOKEN_SECRET (≥ 32 car.)
+#   Facultatifs — copie des sauvegardes vers Cloudflare R2 (DEPLOIEMENT.md) :
+#   R2_ACCOUNT_ID / R2_BUCKET / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY /
+#   BACKUP_PASSPHRASE (≥ 16 car., à garder AUSSI hors du serveur)
 #
 # Déclenchement : automatique après une CI verte sur master,
 # ou manuel (onglet Actions → Deploy → Run workflow).
@@ -101,6 +104,11 @@ jobs:
             WHATSAPP_GATEWAY_URL=${{ secrets.WHATSAPP_GATEWAY_URL }}
             WHATSAPP_GATEWAY_KEY=${{ secrets.WHATSAPP_GATEWAY_KEY }}
             WHATSAPP_GATEWAY_SESSION=${{ secrets.WHATSAPP_GATEWAY_SESSION }}
+            R2_ACCOUNT_ID=${{ secrets.R2_ACCOUNT_ID }}
+            R2_BUCKET=${{ secrets.R2_BUCKET }}
+            R2_ACCESS_KEY_ID=${{ secrets.R2_ACCESS_KEY_ID }}
+            R2_SECRET_ACCESS_KEY=${{ secrets.R2_SECRET_ACCESS_KEY }}
+            BACKUP_PASSPHRASE='${{ secrets.BACKUP_PASSPHRASE }}'
             ENVEOF
             chmod 600 .env
 

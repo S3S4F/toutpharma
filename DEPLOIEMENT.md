@@ -108,10 +108,10 @@ Le service `backup` de `docker-compose.prod.yml` exécute
 Chaque déploiement affiche les dernières sauvegardes dans le journal du workflow
 *Deploy* (section « --- Sauvegardes --- »).
 
-> ⚠️ Ces sauvegardes restent **sur le même serveur** : elles protègent d'une
-> erreur ou d'une corruption, pas de la perte du VPS. Rapatriez-les
-> régulièrement ailleurs (voir ci-dessous). Elles contiennent des **données de
-> santé** (ordonnances) : ne les stockez que dans un espace privé.
+> ⚠️ Sans la copie hors serveur ci-dessous, ces sauvegardes restent **sur le
+> même serveur** : elles protègent d'une erreur ou d'une corruption, pas de la
+> perte du VPS. Elles contiennent des **données de santé** (ordonnances) : ne
+> les stockez que dans un espace privé.
 
 Commandes utiles (sur le serveur, dans `~/toutpharma`) :
 
@@ -126,6 +126,51 @@ docker compose -f docker-compose.prod.yml exec backup env BACKUP_ONCE=1 sh /back
 docker run --rm -v toutpharma_toutpharma-backups:/b -v "$PWD":/out alpine \
   sh -c 'mkdir -p /out/backups && cp /b/* /out/backups/'
 ```
+
+### Copie hors serveur chiffrée (Cloudflare R2)
+
+Si les secrets R2 sont renseignés, chaque sauvegarde est aussi **chiffrée**
+(AES-256, `openssl`, avec votre phrase secrète) puis envoyée dans un bucket
+Cloudflare R2 (gratuit jusqu'à 10 Go). Les copies de plus de **30 jours** sont
+supprimées du bucket. Le journal affiche alors
+`copie hors serveur (R2) OK` sous `sauvegarde OK`.
+
+**Mise en place (une fois) :**
+
+1. Tableau de bord Cloudflare → **R2** → *Create bucket*, par ex.
+   `toutpharma-backups` (accès **privé**, pas de domaine public).
+2. R2 → *Manage API tokens* → *Create API token* : permission
+   **Object Read & Write**, limitée à **ce bucket**. Notez l'*Access Key ID* et
+   le *Secret Access Key* (affichés une seule fois) et l'*Account ID*
+   (visible sur la page R2).
+3. Générez la phrase secrète de chiffrement :
+   ```bash
+   openssl rand -hex 32
+   ```
+   🔑 **Gardez-la aussi hors du serveur** (gestionnaire de mots de passe) :
+   sans elle, les copies R2 sont **irrécupérables** — c'est voulu.
+4. GitHub → *Settings → Secrets and variables → Actions*, créez :
+   `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
+   `BACKUP_PASSPHRASE`.
+5. Relancez *Actions → Deploy → Run workflow* et vérifiez la ligne
+   `copie hors serveur (R2) OK` dans la section « --- Sauvegardes --- ».
+
+En cas d'`ERREUR : copie hors serveur (R2)`, le détail (sans les secrets) est
+dans le conteneur : `docker compose -f docker-compose.prod.yml exec backup cat /tmp/r2.log`.
+La sauvegarde locale, elle, est faite quoi qu'il arrive.
+
+**Récupérer une copie R2** (ex. VPS perdu) : téléchargez le fichier `.enc`
+depuis le tableau de bord R2 (bucket → dossier `toutpharma/`), puis sur votre
+machine (macOS ou Linux) :
+
+```bash
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+  -in db-AAAA-MM-JJ_HHMM.sqlite.gz.enc -out db-AAAA-MM-JJ_HHMM.sqlite.gz
+# la phrase secrète est demandée ; idem pour uploads-….tar.gz.enc
+```
+
+On obtient les mêmes fichiers `.gz` que dans le volume : restauration
+ci-dessous (en les copiant d'abord dans le volume `toutpharma-backups`).
 
 ### Restaurer
 

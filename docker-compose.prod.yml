@@ -33,6 +33,14 @@ services:
   backup:
     image: alpine:3
     command: ["sh", "/backup.sh"]
+    # Copie hors serveur chiffrée vers Cloudflare R2 (vide = désactivée).
+    # Seules ces variables entrent dans le conteneur, pas tout le .env.
+    environment:
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-}
     volumes:
       - ./scripts/backup.sh:/backup.sh:ro
       - toutpharma-data:/data
