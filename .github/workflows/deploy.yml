@@ -121,5 +121,8 @@ jobs:
             # par le conteneur « backup » (noms, tailles — jamais le contenu).
             sleep 20
             echo "--- Sauvegardes ---"
-            docker compose -f docker-compose.prod.yml logs --tail 15 --no-log-prefix backup \
+            # Lignes d'état d'abord (OK / ERREUR / R2), puis les fichiers récents.
+            docker compose -f docker-compose.prod.yml logs --tail 200 --no-log-prefix backup \
+              | grep -v '^-rw' | tail -n 6 \
               || echo "::warning::Journal du conteneur de sauvegarde indisponible"
+            docker compose -f docker-compose.prod.yml logs --tail 4 --no-log-prefix backup || true
