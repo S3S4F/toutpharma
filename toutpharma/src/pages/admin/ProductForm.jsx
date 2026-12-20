@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Upload, Loader, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Upload, Loader, CheckCircle2, AlertCircle, RefreshCw, FileText, X } from 'lucide-react';
 import { api, assetUrl } from '../../lib/api';
 import { CANONICAL_CATEGORIES } from '../../lib/categories';
 
@@ -17,8 +17,14 @@ export default function ProductForm() {
         description: '',
         price: '',
         image: null,
-        image_url: ''
+        image_url: '',
+        reference: '',
+        sale_unit: '',
+        datasheet_url: '',
     });
+    // Nouvelle fiche technique choisie (envoyée à l'enregistrement).
+    const [datasheetFile, setDatasheetFile] = useState(null);
+    const [datasheetError, setDatasheetError] = useState('');
     const [preview, setPreview] = useState(null);
     // Infos du fichier choisi (nom, poids) affichées sous le grand aperçu,
     // et erreur de sélection (format/poids) signalée AVANT l'envoi.
@@ -37,7 +43,10 @@ export default function ProductForm() {
                     description: product.description || '',
                     price: product.price ?? '',
                     image: null,
-                    image_url: product.image_url || ''
+                    image_url: product.image_url || '',
+                    reference: product.reference || '',
+                    sale_unit: product.sale_unit || '',
+                    datasheet_url: product.datasheet_url || '',
                 });
                 setPreview(product.image_url ? assetUrl(product.image_url) : null);
             }
@@ -74,6 +83,29 @@ export default function ProductForm() {
         setFileInfo({ name: file.name, sizeMo: (file.size / 1024 / 1024).toFixed(1) });
     };
 
+    const MAX_PDF_MO = 10;
+    const handleDatasheetChange = (e) => {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        if (file.type !== 'application/pdf') {
+            setDatasheetError('La fiche technique doit être un fichier PDF.');
+            return;
+        }
+        if (file.size > MAX_PDF_MO * 1024 * 1024) {
+            setDatasheetError(`PDF trop lourd (${(file.size / 1024 / 1024).toFixed(1)} Mo — maximum ${MAX_PDF_MO} Mo).`);
+            return;
+        }
+        setDatasheetError('');
+        setDatasheetFile(file);
+    };
+
+    const removeDatasheet = () => {
+        setDatasheetFile(null);
+        setDatasheetError('');
+        setFormData({ ...formData, datasheet_url: '' });
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
@@ -92,13 +124,26 @@ export default function ProductForm() {
                 imageUrl = uploadData.imageUrl;
             }
 
-            // 2. Create or Update Product
+            // 2. Fiche technique PDF (facultative)
+            let datasheetUrl = formData.datasheet_url;
+            if (datasheetFile) {
+                const pdfForm = new FormData();
+                pdfForm.append('file', datasheetFile);
+                const pdfData = await api.uploadDatasheet(pdfForm);
+                if (!pdfData.datasheetUrl) throw new Error(pdfData.error || "La fiche technique n'a pas pu être envoyée.");
+                datasheetUrl = pdfData.datasheetUrl;
+            }
+
+            // 3. Create or Update Product
             const body = {
                 name: formData.name,
                 category: formData.category,
                 description: formData.description,
                 price: formData.price === '' ? null : parseFloat(formData.price),
-                image_url: imageUrl
+                image_url: imageUrl,
+                reference: formData.reference,
+                sale_unit: formData.sale_unit,
+                datasheet_url: datasheetUrl,
             };
             const res = isEdit
                 ? await api.updateProduct(id, body)
@@ -214,6 +259,36 @@ export default function ProductForm() {
                             </div>
                         </div>
 
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label htmlFor="reference" className="block text-sm font-medium text-slate-700 mb-2">Référence fabricant</label>
+                                <input
+                                    id="reference"
+                                    type="text"
+                                    maxLength={100}
+                                    value={formData.reference}
+                                    onChange={e => setFormData({ ...formData, reference: e.target.value })}
+                                    className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-hidden transition-all"
+                                    placeholder="Ex: HEM-7155-E"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="sale_unit" className="block text-sm font-medium text-slate-700 mb-2">Unité de vente</label>
+                                <input
+                                    id="sale_unit"
+                                    list="sale-units"
+                                    maxLength={60}
+                                    value={formData.sale_unit}
+                                    onChange={e => setFormData({ ...formData, sale_unit: e.target.value })}
+                                    className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-hidden transition-all"
+                                    placeholder="Ex: Boîte de 100"
+                                />
+                                <datalist id="sale-units">
+                                    {['Pièce', 'Lot', 'Boîte', 'Boîte de 50', 'Boîte de 100', 'Carton', 'Paquet', 'Rouleau', 'Flacon'].map(u => <option key={u} value={u} />)}
+                                </datalist>
+                            </div>
+                        </div>
+
                         <div>
                             <label className="block text-sm font-medium text-slate-700 mb-2">
                                 Prix (FCFA) — laisser vide pour « Sur devis »
@@ -238,6 +313,44 @@ export default function ProductForm() {
                                 className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-giphar-green focus:border-giphar-green outline-hidden transition-all resize-none"
                                 placeholder="Description détaillée du produit..."
                             ></textarea>
+                        </div>
+
+                        {/* Fiche technique PDF : téléchargeable par le client sur la fiche produit. */}
+                        <div>
+                            <span className="block text-sm font-medium text-slate-700 mb-2">Fiche technique (PDF, facultatif)</span>
+                            {(datasheetFile || formData.datasheet_url) ? (
+                                <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-50 border border-slate-200">
+                                    <FileText size={20} className="text-giphar-green shrink-0" />
+                                    {datasheetFile ? (
+                                        <span className="flex-1 min-w-0 text-sm text-slate-700 truncate">
+                                            {datasheetFile.name} <span className="text-slate-400">· {datasheetFile.size < 1024 * 1024 ? `${Math.max(1, Math.round(datasheetFile.size / 1024))} Ko` : `${(datasheetFile.size / 1024 / 1024).toFixed(1)} Mo`} — envoyé à l'enregistrement</span>
+                                        </span>
+                                    ) : (
+                                        <a href={assetUrl(formData.datasheet_url)} target="_blank" rel="noreferrer" className="flex-1 min-w-0 text-sm font-medium text-giphar-green hover:underline truncate">
+                                            Voir la fiche actuelle
+                                        </a>
+                                    )}
+                                    <label className="text-sm font-medium text-slate-500 hover:text-giphar-green cursor-pointer whitespace-nowrap">
+                                        Remplacer
+                                        <input type="file" accept="application/pdf" onChange={handleDatasheetChange} className="sr-only" />
+                                    </label>
+                                    <button type="button" onClick={removeDatasheet} aria-label="Retirer la fiche technique" className="p-1 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors cursor-pointer">
+                                        <X size={16} />
+                                    </button>
+                                </div>
+                            ) : (
+                                <label className="flex items-center justify-center gap-2 px-4 py-4 rounded-xl border-2 border-dashed border-slate-200 text-sm font-medium text-slate-400 hover:border-giphar-green hover:text-giphar-green hover:bg-green-50/50 transition-all cursor-pointer">
+                                    <FileText size={18} />
+                                    Ajouter une fiche technique PDF — 10 Mo max
+                                    <input type="file" accept="application/pdf" onChange={handleDatasheetChange} className="sr-only" />
+                                </label>
+                            )}
+                            {datasheetError && (
+                                <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-red-600 animate-fade-in">
+                                    <AlertCircle size={16} className="shrink-0" />
+                                    {datasheetError}
+                                </p>
+                            )}
                         </div>
 
                         <button

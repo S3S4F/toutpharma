@@ -23,8 +23,8 @@ export const formatWhatsAppMessage = (cart, client = {}, orderNumber = '') => {
 
     cart.forEach((item, i) => {
         const price = parseFloat(item.price) || 0;
-        msg += `${i + 1}. ${item.name}\n`;
-        msg += `   Qte : ${item.quantity}`;
+        msg += `${i + 1}. ${item.name}${item.reference ? ` (Ref. ${item.reference})` : ''}\n`;
+        msg += `   Qte : ${item.quantity}${item.sale_unit ? ` x ${item.sale_unit}` : ''}`;
         if (price) {
             msg += ` | ${(price * item.quantity).toLocaleString('fr-FR')} FCFA`;
         } else {

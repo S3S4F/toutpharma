@@ -1,15 +1,19 @@
 import { useState } from 'react';
-import { X, Trash2, Plus, Minus, ShoppingBag, Send, Loader, CheckCircle2, FileDown, MessageCircle } from 'lucide-react';
+import { X, Trash2, Plus, Minus, ShoppingBag, Send, Loader, CheckCircle2, FileDown, MessageCircle, RotateCcw } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { formatWhatsAppMessage } from '../../utils/whatsapp';
 import { calculateQuantity } from '../../utils/cart';
 import { generateOrderPDF } from '../../utils/generatePDF';
 import { api, assetUrl } from '../../lib/api';
+import { loadClient, saveClient, saveOrder, describeOrder } from '../../utils/orderHistory';
+import { useOrderHistory } from '../../hooks/useOrderHistory';
 
 export default function CartSidebar() {
     const { cart, isOpen, setIsOpen, removeFromCart, updateQuantity, clearCart } = useCart();
-    const [name, setName] = useState('');
-    const [phone, setPhone] = useState('');
+    // Pré-rempli avec les coordonnées de la dernière commande (navigateur).
+    const [name, setName] = useState(() => loadClient().name);
+    const [phone, setPhone] = useState(() => loadClient().phone);
+    const { orders, reorder, reordering } = useOrderHistory();
     const [sending, setSending] = useState(false);
     // Après envoi : { orderNumber, pdfUrl, whatsappUrl } pour l'écran de confirmation.
     const [confirmation, setConfirmation] = useState(null);
@@ -26,8 +30,8 @@ export default function CartSidebar() {
             const res = await api.createOrder({
                 client_name: name,
                 phone,
-                items: cart.map(({ name: n, category, quantity }) => ({
-                    name: n, category, quantity,
+                items: cart.map(({ name: n, category, reference, sale_unit, quantity }) => ({
+                    name: n, category, reference, sale_unit, quantity,
                 })),
             });
             if (!res.ok) throw new Error('API error');
@@ -35,16 +39,20 @@ export default function CartSidebar() {
 
             window.open(data.whatsappUrl, '_blank');
             setConfirmation(data);
+            saveOrder(data.orderNumber, cart);
+            saveClient({ name, phone });
             clearCart();
         } catch {
             // Repli hors-ligne : PDF généré dans le navigateur + message WhatsApp
             // sans lien (l'ancien comportement) — sans prix, tout est sur devis.
             const client = { name, phone };
-            const quoteCart = cart.map(({ name: n, category, quantity, id }) => ({ id, name: n, category, quantity }));
+            const quoteCart = cart.map(({ name: n, category, reference, sale_unit, quantity, id }) => ({ id, name: n, category, reference, sale_unit, quantity }));
             const orderNumber = generateOrderPDF(quoteCart, client);
             const { url } = formatWhatsAppMessage(quoteCart, client, orderNumber);
             window.open(url, '_blank');
             setConfirmation({ orderNumber, pdfUrl: null, whatsappUrl: url });
+            saveOrder(orderNumber, cart);
+            saveClient({ name, phone });
             clearCart();
         } finally {
             setSending(false);
@@ -122,9 +130,37 @@ export default function CartSidebar() {
                         {/* Produits */}
                         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
                             {cart.length === 0 ? (
-                                <div className="flex flex-col items-center justify-center h-full text-slate-400 gap-3 pt-20">
+                                <div className={`flex flex-col items-center text-slate-400 gap-3 ${orders.length ? 'pt-10' : 'justify-center h-full pt-20'}`}>
                                     <ShoppingBag size={40} className="text-slate-200" />
                                     <p className="text-sm">Aucun produit ajouté</p>
+
+                                    {/* Recommander : historique gardé dans ce navigateur. */}
+                                    {orders.length > 0 && (
+                                        <div className="w-full mt-6 text-left">
+                                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2">Vos commandes précédentes</p>
+                                            <ul className="space-y-2">
+                                                {orders.map((order) => (
+                                                    <li key={`${order.orderNumber}-${order.date}`} className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 bg-gray-50/60">
+                                                        <div className="flex-1 min-w-0">
+                                                            <p className="text-sm font-semibold text-slate-700 truncate">{order.orderNumber}</p>
+                                                            <p className="text-xs text-slate-400 truncate">{describeOrder(order)}</p>
+                                                            <p className="text-xs text-slate-500 truncate mt-0.5">
+                                                                {order.items.map((i) => i.name).join(', ')}
+                                                            </p>
+                                                        </div>
+                                                        <button
+                                                            onClick={() => reorder(order)}
+                                                            disabled={reordering !== null}
+                                                            className="shrink-0 inline-flex items-center gap-1.5 text-xs font-bold text-white bg-giphar-green hover:bg-giphar-green-dark disabled:opacity-60 px-3 py-2 rounded-lg transition-colors cursor-pointer"
+                                                        >
+                                                            {reordering === order.orderNumber ? <Loader size={13} className="animate-spin" /> : <RotateCcw size={13} />}
+                                                            Recommander
+                                                        </button>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
                                 </div>
                             ) : (
                                 cart.map((item, index) => (
@@ -142,7 +178,9 @@ export default function CartSidebar() {
                                         </div>
                                         <div className="flex-1 min-w-0">
                                             <p className="text-sm font-semibold text-slate-800 line-clamp-2 leading-tight">{item.name}</p>
-                                            <p className="text-xs text-slate-400">{item.category}</p>
+                                            <p className="text-xs text-slate-400 truncate">
+                                                {[item.reference && `Réf. ${item.reference}`, item.sale_unit].filter(Boolean).join(' · ') || item.category}
+                                            </p>
                                             <p className="text-xs text-slate-400 mt-1">Sur devis</p>
                                         </div>
                                         <div className="flex flex-col items-end justify-between">

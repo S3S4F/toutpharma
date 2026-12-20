@@ -182,6 +182,73 @@ test('bon de commande : nom de PDF non devinable, anciens noms retirés', async 
     assert.equal(renamed.length, 1);
 });
 
+const uploadDatasheet = (content, { name = 'Fiche Tensiomètre.pdf', type = 'application/pdf', auth: withAuth = true } = {}) => {
+    const form = new FormData();
+    form.append('file', new Blob([content], { type }), name);
+    return fetch(`${baseUrl}/api/upload-datasheet`, {
+        method: 'POST',
+        headers: withAuth ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+    });
+};
+
+test('fiche produit : référence, unité et fiche technique PDF', async () => {
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    assert.equal((await uploadDatasheet('%PDF-1.4 x', { auth: false })).status, 401);
+    assert.equal((await uploadDatasheet('pas un pdf')).status, 400);
+    assert.equal((await uploadDatasheet('%PDF-1.4 x', { type: 'image/png', name: 'x.png' })).status, 400);
+
+    const up = await uploadDatasheet('%PDF-1.4 fiche A');
+    assert.equal(up.status, 200);
+    const { datasheetUrl } = await up.json();
+    assert.match(datasheetUrl, /^\/uploads\/datasheets\/Fiche-Tensiometre_[0-9a-f]{16}\.pdf$/);
+    assert.equal((await fetch(`${baseUrl}${datasheetUrl}`)).status, 200);
+
+    // Lien de fiche arbitraire refusé (ni PDF envoyé, ni http/https).
+    const bad = await requestJson('/api/products', {
+        method: 'POST', headers,
+        body: JSON.stringify({ name: 'X', category: 'Y', datasheet_url: 'javascript:alert(1)' }),
+    });
+    assert.equal(bad.response.status, 400);
+
+    const created = await requestJson('/api/products', {
+        method: 'POST', headers,
+        body: JSON.stringify({
+            name: 'Tensiomètre fiche', category: 'Diagnostic',
+            reference: '  OMR-M3  ', sale_unit: 'Pièce', datasheet_url: datasheetUrl,
+        }),
+    });
+    assert.equal(created.response.status, 200);
+    const id = created.data.data.id;
+    const { data: list } = await requestJson('/api/products');
+    const product = list.data.find((p) => p.id === id);
+    assert.equal(product.reference, 'OMR-M3');
+    assert.equal(product.sale_unit, 'Pièce');
+    assert.equal(product.datasheet_url, datasheetUrl);
+
+    // Remplacer la fiche supprime l'ancien PDF ; supprimer le produit aussi.
+    const second = await (await uploadDatasheet('%PDF-1.4 fiche B')).json();
+    const updated = await requestJson(`/api/products/${id}`, {
+        method: 'PUT', headers,
+        body: JSON.stringify({ ...product, datasheet_url: second.datasheetUrl }),
+    });
+    assert.equal(updated.response.status, 200);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal((await fetch(`${baseUrl}${datasheetUrl}`)).status, 404);
+    assert.equal((await fetch(`${baseUrl}${second.datasheetUrl}`)).status, 200);
+    await fetch(`${baseUrl}/api/products/${id}`, { method: 'DELETE', headers });
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal((await fetch(`${baseUrl}${second.datasheetUrl}`)).status, 404);
+
+    // La référence et l'unité suivent la commande jusqu'au message WhatsApp.
+    const order = await requestJson('/api/orders', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: '771234567', items: [{ name: 'Gants', reference: 'GN-100', sale_unit: 'Boîte de 100', quantity: 3 }] }),
+    });
+    assert.equal(order.response.status, 200);
+    assert.match(decodeURIComponent(order.data.whatsappUrl), /Gants \(Réf\. GN-100\) — Qté : 3 × Boîte de 100/);
+});
+
 const auth = () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' });
 
 const createOrderWithProduct = async () => {

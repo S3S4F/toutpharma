@@ -50,8 +50,9 @@ const ordersDir = path.join(uploadDir, 'orders');
 const quotesDir = path.join(uploadDir, 'quotes');
 const productsDir = path.join(uploadDir, 'products');
 const prescriptionsDir = path.join(uploadDir, 'prescriptions');
+const datasheetsDir = path.join(uploadDir, 'datasheets');
 const tmpDir = path.join(uploadDir, 'tmp');
-[uploadDir, ordersDir, quotesDir, productsDir, prescriptionsDir, tmpDir].forEach((d) => {
+[uploadDir, ordersDir, quotesDir, productsDir, prescriptionsDir, datasheetsDir, tmpDir].forEach((d) => {
     if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
 });
 // Purge des fichiers temporaires laissés par un arrêt brutal.
@@ -62,6 +63,8 @@ app.use('/uploads/orders', express.static(ordersDir));
 // Devis : noms de fichiers à jeton aléatoire, aucun listing.
 app.use('/uploads/quotes', express.static(quotesDir));
 app.use('/uploads/products', express.static(productsDir));
+// Fiches techniques PDF des produits (publiques, comme le catalogue).
+app.use('/uploads/datasheets', express.static(datasheetsDir));
 // Compatibilité avec les anciennes images produits placées à la racine de
 // uploads, sans réexposer les ordonnances historiques.
 app.get('/uploads/:filename', (req, res) => {
@@ -189,6 +192,11 @@ function createTables() {
             db.run(`ALTER TABLE pharmacy_info ADD COLUMN shop_address TEXT`, () => { });
             db.run(`ALTER TABLE pharmacy_info ADD COLUMN vat_enabled INTEGER DEFAULT 0`, () => { });
             db.run(`ALTER TABLE pharmacy_info ADD COLUMN vat_rate REAL DEFAULT 18`, () => { });
+            // Fiches produit enrichies : référence fabricant, unité de vente,
+            // fiche technique PDF.
+            db.run(`ALTER TABLE products ADD COLUMN reference TEXT`, () => { });
+            db.run(`ALTER TABLE products ADD COLUMN sale_unit TEXT`, () => { });
+            db.run(`ALTER TABLE products ADD COLUMN datasheet_url TEXT`, () => { });
         }
     });
 
@@ -269,6 +277,26 @@ const upload = multer({
     }
 });
 
+// Fiches techniques : PDF uniquement, 10 Mo max, contenu vérifié (%PDF-).
+const MAX_DATASHEET_BYTES = 10 * 1024 * 1024;
+const datasheetUpload = multer({
+    storage: multer.diskStorage({
+        destination: (req, file, cb) => cb(null, tmpDir),
+        filename: (req, file, cb) => cb(null, `${Date.now()}-${Math.random().toString(36).slice(2)}`),
+    }),
+    limits: { fileSize: MAX_DATASHEET_BYTES },
+    fileFilter: (req, file, cb) => {
+        if (file.mimetype === 'application/pdf') cb(null, true);
+        else cb(new Error('Format non supporté — la fiche technique doit être un PDF.'));
+    },
+});
+
+// Supprime une fiche technique locale qui n'est plus référencée.
+const removeDatasheet = (url) => {
+    if (typeof url !== 'string' || !url.startsWith('/uploads/datasheets/')) return;
+    fs.unlink(path.join(datasheetsDir, path.basename(url)), () => { });
+};
+
 // Rate limiting minimal en mémoire (anti-spam) pour les endpoints publics.
 const createRateLimit = ({ windowMs, max, message }) => {
     const hitsByIp = new Map();
@@ -340,16 +368,24 @@ const cleanProductFields = (body) => {
         category: trim(body.category, 100),
         description: trim(body.description, 2000),
         image_url: trim(body.image_url, 500),
+        reference: trim(body.reference, 100),
+        sale_unit: trim(body.sale_unit, 60),
+        datasheet_url: trim(body.datasheet_url, 500),
         price: body.price === null || body.price === undefined || body.price === '' ? null : parseFloat(body.price) || null,
     };
 };
+
+// Une fiche technique est soit un PDF envoyé ici, soit un lien http(s).
+const validDatasheet = (url) => !url || /^\/uploads\/datasheets\/[\w.-]+\.pdf$/.test(url) || /^https?:\/\//.test(url);
 
 // POST new product (admin)
 app.post('/api/products', requireAuth, (req, res) => {
     const p = cleanProductFields(req.body || {});
     if (!p.name || !p.category) return res.status(400).json({ error: 'Nom et catégorie requis.' });
-    const sql = 'INSERT INTO products (name, description, category, image_url, price) VALUES (?,?,?,?,?)';
-    db.run(sql, [p.name, p.description, p.category, p.image_url, p.price], function (err) {
+    if (!validDatasheet(p.datasheet_url)) return res.status(400).json({ error: 'Fiche technique invalide.' });
+    const sql = `INSERT INTO products (name, description, category, image_url, price, reference, sale_unit, datasheet_url)
+                 VALUES (?,?,?,?,?,?,?,?)`;
+    db.run(sql, [p.name, p.description, p.category, p.image_url, p.price, p.reference, p.sale_unit, p.datasheet_url], function (err) {
         if (err) res.status(400).json({ "error": err.message });
         else res.json({ "message": "success", "data": { id: this.lastID, ...p } });
     });
@@ -359,18 +395,29 @@ app.post('/api/products', requireAuth, (req, res) => {
 app.put('/api/products/:id', requireAuth, (req, res) => {
     const p = cleanProductFields(req.body || {});
     if (!p.name || !p.category) return res.status(400).json({ error: 'Nom et catégorie requis.' });
-    const sql = `UPDATE products SET name = ?, description = ?, category = ?, image_url = ?, price = ? WHERE id = ?`;
-    db.run(sql, [p.name, p.description, p.category, p.image_url, p.price, req.params.id], function (err) {
-        if (err) res.status(400).json({ "error": err.message });
-        else res.json({ "message": "success", changes: this.changes });
+    if (!validDatasheet(p.datasheet_url)) return res.status(400).json({ error: 'Fiche technique invalide.' });
+    db.get('SELECT datasheet_url FROM products WHERE id = ?', [req.params.id], (getErr, previous) => {
+        if (getErr) return res.status(500).json({ error: getErr.message });
+        const sql = `UPDATE products SET name = ?, description = ?, category = ?, image_url = ?, price = ?,
+                     reference = ?, sale_unit = ?, datasheet_url = ? WHERE id = ?`;
+        db.run(sql, [p.name, p.description, p.category, p.image_url, p.price, p.reference, p.sale_unit, p.datasheet_url, req.params.id], function (err) {
+            if (err) return res.status(400).json({ "error": err.message });
+            // Fiche remplacée ou retirée : l'ancien PDF ne sert plus.
+            if (previous && previous.datasheet_url !== p.datasheet_url) removeDatasheet(previous.datasheet_url);
+            res.json({ "message": "success", changes: this.changes });
+        });
     });
 });
 
 // DELETE product (admin)
 app.delete('/api/products/:id', requireAuth, (req, res) => {
-    db.run('DELETE FROM products WHERE id = ?', req.params.id, function (err) {
-        if (err) res.status(400).json({ "error": err.message });
-        else res.json({ "message": "deleted", changes: this.changes });
+    db.get('SELECT datasheet_url FROM products WHERE id = ?', [req.params.id], (getErr, previous) => {
+        if (getErr) return res.status(500).json({ error: getErr.message });
+        db.run('DELETE FROM products WHERE id = ?', req.params.id, function (err) {
+            if (err) return res.status(400).json({ "error": err.message });
+            if (previous) removeDatasheet(previous.datasheet_url);
+            res.json({ "message": "deleted", changes: this.changes });
+        });
     });
 });
 
@@ -404,6 +451,8 @@ app.post('/api/orders', orderRateLimit, async (req, res) => {
         cleanItems.push({
             name: String(it.name).slice(0, 200),
             category: it.category ? String(it.category).slice(0, 100) : '',
+            reference: it.reference ? String(it.reference).slice(0, 100) : '',
+            sale_unit: it.sale_unit ? String(it.sale_unit).slice(0, 60) : '',
             quantity,
             // Le catalogue est « sur devis » : ne jamais faire confiance à un prix
             // fourni par le navigateur.
@@ -465,7 +514,7 @@ app.post('/api/orders', orderRateLimit, async (req, res) => {
                 msg += `CLIENT\nNom : ${cleanName || 'Non renseigné'}\nTél : ${cleanPhone}\n\n`;
                 msg += `PRODUITS (${totalQty} article${totalQty > 1 ? 's' : ''})\n`;
                 cleanItems.forEach((it, i) => {
-                    msg += `${i + 1}. ${it.name} — Qté : ${it.quantity}`;
+                    msg += `${i + 1}. ${it.name}${it.reference ? ` (Réf. ${it.reference})` : ''} — Qté : ${it.quantity}${it.sale_unit ? ` × ${it.sale_unit}` : ''}`;
                     msg += it.price ? ` | ${(it.price * it.quantity).toLocaleString('fr-FR')} FCFA\n` : ` | Sur devis\n`;
                 });
                 msg += total > 0
@@ -911,6 +960,35 @@ app.post('/api/upload', requireAuth, upload.single('image'), async (req, res) =>
     }
 });
 
+// Envoi d'une fiche technique PDF (admin — formulaire produit). Nom de
+// fichier lisible (nom d'origine nettoyé) + partie aléatoire.
+app.post('/api/upload-datasheet', requireAuth, datasheetUpload.single('file'), (req, res) => {
+    if (!req.file) return res.status(400).json({ error: 'Aucun fichier reçu.' });
+    const tmpPath = req.file.path;
+    try {
+        const head = Buffer.alloc(5);
+        const fd = fs.openSync(tmpPath, 'r');
+        fs.readSync(fd, head, 0, 5, 0);
+        fs.closeSync(fd);
+        if (head.toString('latin1') !== '%PDF-') {
+            fs.unlink(tmpPath, () => { });
+            return res.status(400).json({ error: 'Fichier illisible — la fiche technique doit être un vrai PDF.' });
+        }
+        // multer décode le nom en latin1 : on le relit en UTF-8 (accents).
+        const original = Buffer.from(req.file.originalname || 'fiche', 'latin1').toString('utf8');
+        const base = path.basename(original, path.extname(original))
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'fiche';
+        const fileName = `${base}_${crypto.randomBytes(8).toString('hex')}.pdf`;
+        fs.renameSync(tmpPath, path.join(datasheetsDir, fileName));
+        res.json({ datasheetUrl: `/uploads/datasheets/${fileName}` });
+    } catch (e) {
+        fs.unlink(tmpPath, () => { });
+        console.error('Datasheet upload failed:', e.message);
+        res.status(500).json({ error: 'Enregistrement de la fiche impossible.' });
+    }
+});
+
 // --- STATS (Dashboard, admin) ---
 // Comptage via COUNT(*) plutôt que de renvoyer toutes les lignes au client.
 app.get('/api/stats', requireAuth, (req, res) => {
@@ -973,6 +1051,7 @@ app.post('/api/login', loginRateLimit, (req, res) => {
 // Gestion d'erreur (multer : taille / type de fichier)
 app.use((err, req, res, next) => {
     if (err && err.code === 'LIMIT_FILE_SIZE') {
+        if (req.path === '/api/upload-datasheet') return res.status(400).json({ error: 'PDF trop lourd (10 Mo maximum).' });
         return res.status(400).json({ error: `Image trop lourde (${MAX_UPLOAD_LABEL} maximum).` });
     }
     if (err) return res.status(400).json({ error: err.message });

@@ -88,6 +88,8 @@ export const api = {
   deleteProduct: (id) =>
     fetch(apiUrl(`/api/products/${id}`), { method: "DELETE", headers: authHeaders() }).then(handleUnauthorized),
   uploadImage: (formData) => postForm("/api/upload", formData, true).then((r) => r.json()),
+  // Fiche technique PDF d'un produit → { datasheetUrl } ou { error }.
+  uploadDatasheet: (formData) => postForm("/api/upload-datasheet", formData, true).then((r) => r.json()),
   updateOrder: (id, body) => sendJson(`/api/orders/${id}`, body, "PATCH", true),
   updateAppointment: (id, body) => sendJson(`/api/appointments/${id}`, body, "PATCH", true),
   updatePrescription: (id, body) => sendJson(`/api/prescriptions/${id}`, body, "PATCH", true),

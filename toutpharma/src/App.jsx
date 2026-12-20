@@ -1,5 +1,5 @@
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import Navbar from './components/layout/Navbar';
 import Hero from './components/home/Hero';
 import CategoryList from './components/home/CategoryList';
@@ -8,6 +8,7 @@ import HowItWorks from './components/home/HowItWorks';
 import CartSidebar from './components/cart/CartSidebar';
 import Footer from './components/layout/Footer';
 import Equipment from './pages/Equipment';
+import ProductDetail from './pages/ProductDetail';
 import Delivery from './pages/Delivery';
 import Services from './pages/Services';
 import Contact from './pages/Contact';
@@ -68,13 +69,20 @@ const Home = () => {
 // une clé stable pour ne pas remonter la sidebar à chaque navigation interne.
 const AnimatedRoutes = () => {
   const location = useLocation();
+  const navigationType = useNavigationType();
   const isAdmin = location.pathname.startsWith('/admin');
+  // Nouvelle page → retour en haut (une fiche produit ouverte depuis le bas
+  // du catalogue). Le bouton retour (POP) garde la position du navigateur.
+  useEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+  }, [location.pathname, navigationType]);
   return (
     <div key={isAdmin ? 'admin' : location.pathname} className={isAdmin ? undefined : 'animate-fade-in'}>
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<Home />} />
         <Route path="/equipements" element={<Equipment />} />
+        <Route path="/equipements/:id" element={<ProductDetail />} />
         <Route path="/livraison" element={<Delivery />} />
         <Route path="/services" element={<Services />} />
         <Route path="/contact" element={<Contact />} />

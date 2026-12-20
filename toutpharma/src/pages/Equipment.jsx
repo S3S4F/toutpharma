@@ -2,13 +2,17 @@ import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ui/ProductCard';
 import Reveal from '../components/ui/Reveal';
-import { SlidersHorizontal, Loader, PackageSearch } from 'lucide-react';
+import { SlidersHorizontal, Loader, PackageSearch, RotateCcw } from 'lucide-react';
+import { useOrderHistory } from '../hooks/useOrderHistory';
+import { describeOrder } from '../utils/orderHistory';
 import { useProducts } from '../hooks/useProducts';
 import { uniqueCategories } from '../utils/format';
 import { categoryMeta } from '../lib/categories';
 
 export default function Equipment() {
     const { products, loading } = useProducts();
+    const { orders, reorder, reordering } = useOrderHistory();
+    const lastOrder = orders[0];
     // Le filtre vit dans l'URL (?categorie=…) : les cartes de l'accueil,
     // le partage de lien et le bouton retour fonctionnent naturellement.
     const [searchParams, setSearchParams] = useSearchParams();
@@ -52,6 +56,35 @@ export default function Equipment() {
                     </p>
                 </div>
             </div>
+
+            {/* Recommander : la dernière commande passée depuis ce navigateur. */}
+            {lastOrder && (
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8 animate-fade-up">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 p-4 sm:p-5 rounded-2xl bg-green-50 border border-green-100">
+                        <div className="flex items-center gap-3 flex-1 min-w-0">
+                            <div className="p-2.5 rounded-xl bg-white text-giphar-green shrink-0">
+                                <RotateCcw size={20} />
+                            </div>
+                            <div className="min-w-0">
+                                <p className="font-semibold text-slate-800">
+                                    Votre dernière commande <span className="text-slate-500 font-normal">· {lastOrder.orderNumber}</span>
+                                </p>
+                                <p className="text-sm text-slate-500 truncate">
+                                    {describeOrder(lastOrder)} — {lastOrder.items.map((i) => i.name).join(', ')}
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            onClick={() => reorder(lastOrder)}
+                            disabled={reordering !== null}
+                            className="inline-flex items-center justify-center gap-2 bg-giphar-green hover:bg-giphar-green-dark disabled:opacity-60 text-white font-bold px-5 py-3 rounded-xl transition-colors cursor-pointer active:scale-[0.98] whitespace-nowrap"
+                        >
+                            {reordering ? <Loader size={18} className="animate-spin" /> : <RotateCcw size={18} />}
+                            Recommander
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {/* Category Filters */}
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12">

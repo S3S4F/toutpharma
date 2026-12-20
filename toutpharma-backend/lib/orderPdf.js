@@ -86,8 +86,14 @@ const generateOrderPdf = ({ orderNumber, clientName, phone, items, total, pharma
             const rowY = doc.y;
             const price = parseFloat(item.price) || 0;
 
+            // Référence fabricant et unité de vente sous la désignation.
+            const details = [item.reference && `Réf. ${item.reference}`, item.sale_unit]
+                .filter(Boolean).join(' · ').slice(0, 90);
+            const label = String(item.name).slice(0, 70);
             doc.font('Helvetica').fontSize(8).fillColor('#282828')
-                .text(String(item.name).slice(0, 70), cols.name, rowY, { width: 210 })
+                .text(label, cols.name, rowY, { width: 210 });
+            if (details) doc.fontSize(7).fillColor('#828282').text(details, cols.name, doc.y + 1, { width: 210 });
+            doc.font('Helvetica').fontSize(8).fillColor('#282828')
                 .text(String(item.category || '-').slice(0, 24), cols.cat, rowY, { width: 100 })
                 .text(String(item.quantity), cols.qty, rowY);
 
@@ -101,7 +107,11 @@ const generateOrderPdf = ({ orderNumber, clientName, phone, items, total, pharma
                 doc.fillColor('#828282').text('Sur devis', cols.unit, rowY).text('-', cols.sub, rowY);
             }
 
-            doc.y = rowY + Math.max(doc.heightOfString(String(item.name).slice(0, 70), { width: 210 }), 10) + 6;
+            doc.fontSize(8);
+            const labelH = doc.heightOfString(label, { width: 210 });
+            const detailsH = details ? doc.fontSize(7).heightOfString(details, { width: 210 }) + 1 : 0;
+            doc.fontSize(8);
+            doc.y = rowY + Math.max(labelH + detailsH, 10) + 6;
             doc.moveTo(margin, doc.y - 3).lineTo(pageW - margin, doc.y - 3)
                 .strokeColor('#e6e6e6').lineWidth(0.5).stroke();
         });

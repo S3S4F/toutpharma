@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { Plus, Check, ImageOff } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Plus, Check, ImageOff, FileText } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { assetUrl } from '../../lib/api';
 
@@ -8,6 +9,8 @@ export default function ProductCard({ product }) {
     // Micro-feedback : le bouton confirme visuellement l'ajout pendant ~1 s.
     const [added, setAdded] = useState(false);
     const timerRef = useRef(null);
+
+    const productPath = `/equipements/${product.id}`;
 
     const handleAdd = () => {
         addToCart(product);
@@ -19,6 +22,9 @@ export default function ProductCard({ product }) {
     return (
         <div className="h-full bg-white p-4 rounded-3xl shadow-soft border border-slate-100 hover:shadow-lift hover:border-giphar-green-light/30 hover:-translate-y-1 transition-all duration-300 group flex flex-col">
             <div className="relative mb-4 overflow-hidden rounded-2xl bg-slate-50 h-48 flex items-center justify-center">
+                {/* L'image ouvre la fiche produit (le bouton + reste à part :
+                    pas de bouton à l'intérieur d'un lien). */}
+                <Link to={productPath} tabIndex={-1} aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
                 {(product.image_url || product.image) ? (
                     <img
                         src={assetUrl(product.image_url || product.image)}
@@ -32,6 +38,7 @@ export default function ProductCard({ product }) {
                         <span className="text-xs font-medium">Image à venir</span>
                     </span>
                 )}
+                </Link>
                 {/* Bouton d'ajout : toujours visible au tactile, révélé au survol
                     sur desktop — zone de touche ≥ 44px. */}
                 <button
@@ -47,8 +54,20 @@ export default function ProductCard({ product }) {
             </div>
 
             <div className="flex flex-col flex-1">
-                <h3 className="font-bold text-slate-900 mb-1 leading-snug">{product.name}</h3>
-                <p className="text-xs text-slate-500 mb-3">{product.category}</p>
+                <h3 className="font-bold text-slate-900 mb-1 leading-snug">
+                    <Link to={productPath} className="hover:text-giphar-green transition-colors">{product.name}</Link>
+                </h3>
+                <p className="text-xs text-slate-500">{product.category}</p>
+                {(product.reference || product.sale_unit || product.datasheet_url) && (
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400 mt-1">
+                        {product.reference && <span>Réf. {product.reference}</span>}
+                        {product.sale_unit && <span>{product.sale_unit}</span>}
+                        {product.datasheet_url && (
+                            <span className="inline-flex items-center gap-0.5 text-giphar-green"><FileText size={12} /> Fiche technique</span>
+                        )}
+                    </p>
+                )}
+                <div className="mb-3" />
 
                 {/* Modèle B2B : les prix ne sont jamais affichés au client,
                     tout passe par une demande de devis. */}

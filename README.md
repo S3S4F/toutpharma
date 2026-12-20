@@ -31,11 +31,16 @@ chaque client avec un devis personnalisé.
 
 ### Côté client (boutique)
 - 🛍️ **Catalogue** d'équipements médicaux par catégories, avec filtres et recherche
+- 🔎 **Fiche produit** (`/equipements/:id`) : référence fabricant, unité de vente,
+  description complète, **fiche technique PDF** téléchargeable
 - 📋 **Tout sur devis** : aucun prix affiché, flexibilité tarifaire totale
 - 🛒 **Panier de demande** : quantités, coordonnées (nom + téléphone)
 - ✅ **Commande fiable** : enregistrée en base *avant* l'envoi WhatsApp — aucune
   demande perdue, numéro séquentiel `CMD-AAAA-NNNN`
-- 📄 **Bon de commande PDF** généré côté serveur et lié dans le message WhatsApp
+- 🔁 **Recommander** en 1 clic : les dernières commandes sont gardées dans le
+  navigateur du client (aucun compte, rien côté serveur), coordonnées pré-remplies
+- 📄 **Bon de commande PDF** généré côté serveur (avec références et unités) et lié
+  dans le message WhatsApp
 - 💬 **Envoi WhatsApp** pré-rempli vers le numéro de la pharmacie (configurable)
 - 📸 **Envoi d'ordonnance** en photo (préparation en pharmacie)
 - 📅 **Prise de rendez-vous** (vaccination, conseils…)
@@ -50,6 +55,7 @@ chaque client avec un devis personnalisé.
   interne des produits (lignes, livraison, validité modifiables), PDF avec TVA
   optionnelle, envoi au client sur WhatsApp en un clic (statut → *Devis envoyé*)
 - 🛠️ **Produits** : création, **modification**, suppression, upload d'images,
+  référence fabricant, unité de vente, fiche technique PDF (10 Mo max),
   prix interne (jamais montré au client)
 - 📅 **Rendez-vous** et 📋 **ordonnances** avec statuts modifiables
 - ⚙️ **Paramètres** : numéro WhatsApp de réception **modifiable sans toucher au code**,
@@ -114,6 +120,7 @@ Modèle complet : [`.env.deploy.example`](.env.deploy.example).
 |---|---|---|---|
 | `GET` | `/api/products` | public | Catalogue |
 | `POST/PUT/DELETE` | `/api/products[/:id]` | admin | Gestion produits |
+| `POST` | `/api/upload-datasheet` | admin | Envoi d'une fiche technique PDF (champ `file`) |
 | `POST` | `/api/orders` | public (rate-limité) | Créer une commande → PDF + lien WhatsApp |
 | `GET/PATCH` | `/api/orders[/:id]` | admin | Liste, statut, notes internes |
 | `GET/PUT` | `/api/orders/:id/quote` | admin | Devis retour : brouillon pré-rempli / génération du PDF |
@@ -206,8 +213,8 @@ L'échec d'une notification ne bloque jamais la commande (déjà persistée en b
 
 - [x] **Notification WhatsApp automatique** à la pharmacie (Meta Cloud ou OpenWA)
 - [x] **2FA admin (TOTP)** optionnelle — `npm run totp-setup`
-- [ ] Bouton « **Recommander** » : rejouer une commande précédente en 1 clic
-- [ ] Fiches produit enrichies : référence fabricant, unité de vente, fiche technique PDF
+- [x] Bouton « **Recommander** » : rejouer une commande précédente en 1 clic
+- [x] **Fiches produit enrichies** : référence fabricant, unité de vente, fiche technique PDF
 - [x] **Devis retour** : devis chiffré en PDF depuis l'admin (TVA réglable, envoi WhatsApp au client)
 - [ ] Acompte **Wave / Orange Money**
 - [ ] Reprise de la **v2 Next.js** (SEO serveur, PostgreSQL — branche `feat/toutpharma-v2`)

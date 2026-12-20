@@ -22,6 +22,21 @@ export function CartProvider({ children }) {
         setIsOpen(true);
     };
 
+    // Recommander : ajoute plusieurs articles d'un coup (quantités cumulées
+    // si l'article est déjà au panier).
+    const addItems = (items) => {
+        setCart(prev => {
+            const next = [...prev];
+            items.forEach((item) => {
+                const i = next.findIndex((c) => c.id === item.id);
+                if (i >= 0) next[i] = { ...next[i], quantity: next[i].quantity + item.quantity };
+                else next.push({ ...item });
+            });
+            return next;
+        });
+        setIsOpen(true);
+    };
+
     const removeFromCart = (productId) => {
         setCart(prev => prev.filter(item => item.id !== productId));
     };
@@ -45,6 +60,7 @@ export function CartProvider({ children }) {
         <CartContext.Provider value={{
             cart,
             addToCart,
+            addItems,
             removeFromCart,
             updateQuantity,
             clearCart,
