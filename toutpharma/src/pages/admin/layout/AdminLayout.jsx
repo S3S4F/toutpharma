@@ -103,7 +103,7 @@ export default function AdminLayout() {
                             </div>
                             <div className="flex-1 min-w-0">
                                 <p className="text-sm font-bold text-slate-900 truncate">Administrateur</p>
-                                <p className="text-xs text-slate-500 truncate">admin@pharmed.com</p>
+                                <p className="text-xs text-slate-500 truncate">ToutPharma</p>
                             </div>
                         </div>
                         <button

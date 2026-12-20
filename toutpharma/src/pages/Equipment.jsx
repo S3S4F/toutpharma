@@ -2,12 +2,20 @@ import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ui/ProductCard';
 import Reveal from '../components/ui/Reveal';
-import { SlidersHorizontal, Loader, PackageSearch, RotateCcw } from 'lucide-react';
+import { SlidersHorizontal, Loader, PackageSearch, RotateCcw, Search, X } from 'lucide-react';
 import { useOrderHistory } from '../hooks/useOrderHistory';
 import { describeOrder } from '../utils/orderHistory';
 import { useProducts } from '../hooks/useProducts';
 import { uniqueCategories } from '../utils/format';
 import { categoryMeta } from '../lib/categories';
+
+// Recherche tolérante : sans accents ni majuscules, tous les mots doivent
+// apparaître (nom, catégorie, référence, unité ou description).
+const normalize = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const matchesSearch = (product, words) => {
+    const haystack = normalize([product.name, product.category, product.reference, product.sale_unit, product.description].join(' '));
+    return words.every((w) => haystack.includes(w));
+};
 
 export default function Equipment() {
     const { products, loading } = useProducts();
@@ -17,23 +25,32 @@ export default function Equipment() {
     // le partage de lien et le bouton retour fonctionnent naturellement.
     const [searchParams, setSearchParams] = useSearchParams();
     const selectedCategory = searchParams.get('categorie') || 'Tous';
+    const query = (searchParams.get('q') || '').trim();
+    const words = normalize(query).split(/\s+/).filter(Boolean);
 
     const selectCategory = (cat) => {
-        setSearchParams(cat === 'Tous' ? {} : { categorie: cat }, { preventScrollReset: true });
+        const next = cat === 'Tous' ? {} : { categorie: cat };
+        if (query) next.q = query;
+        setSearchParams(next, { preventScrollReset: true });
     };
+    const clearSearch = () => {
+        setSearchParams(selectedCategory === 'Tous' ? {} : { categorie: selectedCategory }, { preventScrollReset: true });
+    };
+    // Produits correspondant à la recherche (tous si aucune recherche).
+    const searched = words.length ? products.filter((p) => matchesSearch(p, words)) : products;
 
     // Extract unique categories
     const categories = ['Tous', ...uniqueCategories(products)];
 
     // Nombre de produits par catégorie (affiché dans les pastilles)
     const countFor = (cat) =>
-        cat === 'Tous' ? products.length : products.filter((p) => p.category === cat).length;
+        cat === 'Tous' ? searched.length : searched.filter((p) => p.category === cat).length;
 
     // Filter products (une catégorie inconnue dans l'URL = aucun résultat,
     // l'état vide propose de revenir à « Tous »)
     const filteredProducts = selectedCategory === 'Tous'
-        ? products
-        : products.filter(p => p.category === selectedCategory);
+        ? searched
+        : searched.filter(p => p.category === selectedCategory);
 
     // Grouping logic (used when "Tous" is selected)
     const groupedProducts = filteredProducts.reduce((acc, product) => {
@@ -123,7 +140,7 @@ export default function Equipment() {
                     <div className="flex justify-center items-center py-20">
                         <Loader className="animate-spin text-giphar-green" size={48} />
                     </div>
-                ) : selectedCategory === 'Tous' ? (
+                ) : selectedCategory === 'Tous' && !query ? (
                     // Show grouped by category
                     <div className="space-y-16">
                         {Object.entries(groupedProducts).map(([category, items]) => {
@@ -159,10 +176,21 @@ export default function Equipment() {
                 ) : (
                     // Show filtered products
                     <div>
-                        <div className="flex items-center justify-between mb-6">
+                        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
                             <h2 className="text-2xl font-bold text-slate-900">
-                                {selectedCategory} <span className="text-slate-400 text-lg font-normal">({filteredProducts.length})</span>
+                                {query ? (
+                                    <span className="inline-flex items-center gap-2">
+                                        <Search size={22} className="text-slate-400" />
+                                        « {query} »{selectedCategory !== 'Tous' && <span className="text-slate-400 font-normal"> dans {selectedCategory}</span>}
+                                    </span>
+                                ) : selectedCategory}{' '}
+                                <span className="text-slate-400 text-lg font-normal">({filteredProducts.length})</span>
                             </h2>
+                            {query && (
+                                <button onClick={clearSearch} className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-giphar-green cursor-pointer">
+                                    <X size={16} /> Effacer la recherche
+                                </button>
+                            )}
                         </div>
                         <div key={selectedCategory} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                             {filteredProducts.map((product, index) => (
@@ -174,9 +202,13 @@ export default function Equipment() {
                         {filteredProducts.length === 0 && (
                             <div className="text-center py-16 bg-white rounded-2xl border border-dashed border-slate-200">
                                 <PackageSearch size={40} className="mx-auto text-slate-300 mb-3" />
-                                <p className="text-slate-500 mb-4">Aucun produit dans « {selectedCategory} » pour le moment.</p>
+                                <p className="text-slate-500 mb-4">
+                                    {query
+                                        ? `Aucun produit ne correspond à « ${query} »${selectedCategory !== 'Tous' ? ` dans ${selectedCategory}` : ''}. Demandez-le nous : nous le trouvons sur devis.`
+                                        : `Aucun produit dans « ${selectedCategory} » pour le moment.`}
+                                </p>
                                 <button
-                                    onClick={() => selectCategory('Tous')}
+                                    onClick={() => setSearchParams({}, { preventScrollReset: true })}
                                     className="text-giphar-green font-semibold hover:text-giphar-green-dark cursor-pointer"
                                 >
                                     ← Voir tout le catalogue

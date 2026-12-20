@@ -1,11 +1,56 @@
-import React from 'react';
-import { ShoppingCart, Search, Menu, MapPin, User, ChevronDown } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import React, { useState } from 'react';
+import { ShoppingCart, Search, Menu, X, ChevronDown } from 'lucide-react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
+import { useShopInfo } from '../../hooks/useShopInfo';
 import PharmacyStatus from './PharmacyStatus';
+
+const NAV_LINKS = [
+    { to: '/equipements', label: 'Catalogue équipements' },
+    { to: '/services', label: 'Services & Rendez-vous' },
+    { to: '/livraison', label: 'Livraison 24h' },
+    { to: '/contact', label: 'Contact' },
+];
+
+// Recherche : renvoie vers le catalogue filtré (?q=…). Utilisée en haut sur
+// ordinateur et dans le menu mobile.
+function SearchForm({ onDone, className = '' }) {
+    const navigate = useNavigate();
+    const location = useLocation();
+    const [searchParams] = useSearchParams();
+    const current = location.pathname === '/equipements' ? searchParams.get('q') || '' : '';
+    // Clé = recherche courante : le champ se recale quand l'URL change.
+    return <SearchInput key={current} initial={current} className={className}
+        onSubmit={(q) => {
+            navigate(q ? `/equipements?q=${encodeURIComponent(q)}` : '/equipements');
+            onDone?.();
+        }} />;
+}
+
+function SearchInput({ initial, onSubmit, className }) {
+    const [value, setValue] = useState(initial);
+    return (
+        <form role="search" className={`relative w-full ${className}`}
+            onSubmit={(e) => { e.preventDefault(); onSubmit(value.trim()); }}>
+            <input
+                type="search"
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                aria-label="Rechercher dans le catalogue"
+                placeholder="Rechercher un équipement, un consommable..."
+                className="w-full pl-5 pr-12 py-3 rounded-full border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-giphar-green/20 focus:border-giphar-green outline-hidden transition-all placeholder:text-gray-400"
+            />
+            <button type="submit" aria-label="Lancer la recherche" className="absolute right-2 top-1.5 p-1.5 bg-giphar-green text-white rounded-full hover:bg-giphar-green-dark transition-colors cursor-pointer">
+                <Search size={18} />
+            </button>
+        </form>
+    );
+}
 
 export default function Navbar() {
     const { totalItems, setIsOpen } = useCart();
+    const { phoneLabel, telUrl } = useShopInfo();
+    const [menuOpen, setMenuOpen] = useState(false);
 
     return (
         <nav className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-xs">
@@ -14,11 +59,10 @@ export default function Navbar() {
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center">
                     <div className="flex items-center gap-4 opacity-90">
                         <span>📍 Dakar, Sénégal</span>
-                        <span>📞 +221 33 123 45 67</span>
+                        <a href={telUrl} className="hover:underline">📞 {phoneLabel}</a>
                     </div>
                     <div className="flex items-center gap-4 font-medium">
-                        <span className="hover:underline cursor-pointer">Mon Compte</span>
-                        <span className="hover:underline cursor-pointer">Contact</span>
+                        <Link to="/contact" className="hover:underline">Contact</Link>
                     </div>
                 </div>
             </div>
@@ -42,16 +86,7 @@ export default function Navbar() {
 
                     {/* Search Bar - Central */}
                     <div className="hidden md:flex flex-1 max-w-xl mx-auto">
-                        <div className="relative w-full">
-                            <input
-                                type="text"
-                                placeholder="Rechercher un équipement, un consommable..."
-                                className="w-full pl-5 pr-12 py-3 rounded-full border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-giphar-green/20 focus:border-giphar-green outline-hidden transition-all placeholder:text-gray-400"
-                            />
-                            <button className="absolute right-2 top-1.5 p-1.5 bg-giphar-green text-white rounded-full hover:bg-giphar-green-dark transition-colors">
-                                <Search size={18} />
-                            </button>
-                        </div>
+                        <SearchForm />
                     </div>
 
                     {/* Right Actions */}
@@ -60,12 +95,6 @@ export default function Navbar() {
                         <div className="hidden xl:block">
                             <PharmacyStatus />
                         </div>
-
-                        {/* Account */}
-                        <a href="/admin/login" className="hidden lg:flex flex-col items-center text-gray-500 hover:text-giphar-green transition-colors group">
-                            <User size={24} strokeWidth={1.5} className="group-hover:scale-110 transition-transform" />
-                            <span className="text-[10px] font-medium mt-1">PRO</span>
-                        </a>
 
                         {/* Cart */}
                         <button
@@ -86,12 +115,42 @@ export default function Navbar() {
                             <span className="text-[10px] font-medium mt-1">Panier</span>
                         </button>
 
-                        <button className="md:hidden p-2 text-gray-600">
-                            <Menu size={28} />
+                        <button
+                            onClick={() => setMenuOpen((o) => !o)}
+                            aria-expanded={menuOpen}
+                            aria-controls="mobile-menu"
+                            aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+                            className="md:hidden p-2 text-gray-600 cursor-pointer"
+                        >
+                            {menuOpen ? <X size={28} /> : <Menu size={28} />}
                         </button>
                     </div>
                 </div>
             </div>
+
+            {/* Menu mobile : recherche + liens + téléphone */}
+            {menuOpen && (
+                <div id="mobile-menu" className="md:hidden border-t border-gray-100 bg-white px-4 pb-5 pt-4 space-y-4 animate-fade-in">
+                    <SearchForm onDone={() => setMenuOpen(false)} />
+                    <ul className="divide-y divide-gray-100">
+                        {NAV_LINKS.map((l) => (
+                            <li key={l.to}>
+                                <Link to={l.to} onClick={() => setMenuOpen(false)} className="block py-3 font-medium text-gray-700 hover:text-giphar-green">
+                                    {l.label}
+                                </Link>
+                            </li>
+                        ))}
+                        <li>
+                            <Link to="/ordonnance" onClick={() => setMenuOpen(false)} className="block py-3 font-bold text-giphar-orange">
+                                Envoyer Ordonnance
+                            </Link>
+                        </li>
+                    </ul>
+                    <a href={telUrl} className="block text-center py-3 rounded-xl bg-green-50 text-giphar-green font-semibold">
+                        📞 {phoneLabel}
+                    </a>
+                </div>
+            )}
 
             {/* Secondary Navigation */}
             <div className="border-t border-gray-50 hidden md:block">

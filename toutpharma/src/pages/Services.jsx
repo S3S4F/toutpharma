@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import { useShopInfo } from '../hooks/useShopInfo';
 import { Video, Baby, Activity, Stethoscope, Syringe, Heart, ArrowRight } from 'lucide-react';
 import ServiceBookingModal from '../components/services/ServiceBookingModal';
 
 export default function Services() {
+    const { whatsappUrl } = useShopInfo();
     const [selectedService, setSelectedService] = useState(null);
 
     const services = [
@@ -99,7 +101,7 @@ export default function Services() {
                             Nos pharmaciens sont disponibles par téléphone ou WhatsApp pour répondre à vos questions urgentes.
                         </p>
                         <a
-                            href="https://wa.me/22100000000"
+                            href={whatsappUrl("Bonjour ToutPharma, j'ai besoin d'un conseil.")}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-2 bg-giphar-orange hover:bg-giphar-orange-hover text-white px-8 py-3 rounded-xl font-bold transition-transform hover:scale-105"

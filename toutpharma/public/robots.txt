@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /admin
+Disallow: /uploads/orders/
+Disallow: /uploads/quotes/
+
+Sitemap: https://toutpharma.hamidnd.me/sitemap.xml

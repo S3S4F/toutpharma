@@ -12,6 +12,7 @@ import ProductDetail from './pages/ProductDetail';
 import Delivery from './pages/Delivery';
 import Services from './pages/Services';
 import Contact from './pages/Contact';
+import { Privacy, LegalNotice } from './pages/Legal';
 import Prescription from './pages/Prescription';
 import { CartProvider } from './context/CartContext';
 
@@ -86,6 +87,8 @@ const AnimatedRoutes = () => {
         <Route path="/livraison" element={<Delivery />} />
         <Route path="/services" element={<Services />} />
         <Route path="/contact" element={<Contact />} />
+        <Route path="/confidentialite" element={<Privacy />} />
+        <Route path="/mentions-legales" element={<LegalNotice />} />
         <Route path="/ordonnance" element={<Prescription />} />
 
         {/* Admin Routes */}
